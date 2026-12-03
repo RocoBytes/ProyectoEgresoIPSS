@@ -35,6 +35,22 @@ Se definen en `infra/.env` (copiar `infra/.env.ejemplo` y completar; el archivo 
 
 Las claves de la base se fijan al crear el volumen: cambiarlas después en el `.env` no las cambia dentro de PostgreSQL.
 
+## Servidor con un Traefik existente
+
+Si el 80 y el 443 ya son de un Traefik (ADR 0023), el proxy de la plataforma no los publica: queda detrás de Traefik, que termina el TLS. Se usa la variante `infra/compose.traefik.yaml` junto al archivo base.
+
+Variables adicionales, obligatorias en este modo:
+
+| Variable | Qué es |
+| --- | --- |
+| `RED_TRAEFIK` | Nombre de la red Docker de Traefik, por ejemplo `docuseal_docuseal-net`. |
+| `SUBRED_TRAEFIK` | Subred de esa red. Se obtiene con `docker network inspect <red> --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`. |
+
+- Agregar `COMPOSE_FILE=compose.yaml:compose.traefik.yaml` al archivo de variables: así todos los `docker compose` de esta guía usan los dos archivos.
+- Si las imágenes no están publicadas en GHCR, construirlas en el servidor: `docker compose build`. Después, `docker compose up -d --wait`.
+- El 80 y el 443 son de Traefik; `PUERTO_HTTP` y `PUERTO_HTTPS` no se usan. Solo `proxy` se une a la red de Traefik.
+- Las etiquetas asumen los nombres de entrypoint, certresolver y middleware del Traefik actual; en otro servidor hay que adaptarlos en `compose.traefik.yaml`.
+
 ## Puesta en marcha
 
 ```sh

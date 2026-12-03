@@ -43,7 +43,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
-    networks: [frontal]
+    networks:
+      frontal:
+        # Nombre único: si el proxy comparte red con otras aplicaciones (compose.traefik.yaml), un alias
+        # genérico como `web` podría resolver al contenedor de otra aplicación.
+        aliases: [ipss-web]
 
   api:
     image: ghcr.io/${GHCR_ORG}/ipss-api:${VERSION}
@@ -80,7 +84,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    networks: [frontal, datos]
+    networks:
+      frontal:
+        # Mismo motivo que el alias de `web`: nombre único aunque la red se comparta.
+        aliases: [ipss-api]
+      datos: {}
 
   migrar:
     image: ghcr.io/${GHCR_ORG}/ipss-api:${VERSION}
