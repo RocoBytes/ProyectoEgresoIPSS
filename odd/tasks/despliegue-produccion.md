@@ -57,15 +57,15 @@ TDD no está configurado en el proyecto, así que se usan checks funcionales:
   - Ruta: delegada a un escritor.
   - Disparador: 2 o más archivos no triviales (compose nuevo, ADR, guía).
 - [x] **D2. Verificación local.** `caddy adapt` con y sin variables, `compose config` con la variante, lint, typecheck, test y e2e.
-- [ ] **D3. Commit de unidad de trabajo, evaluación de revisión nativa, push y PR.**
-- [ ] **D4. Servidor.**
+- [x] **D3. Commit de unidad de trabajo, evaluación de revisión nativa, push y PR.**
+- [x] **D4. Servidor.**
   - Copiar el commit con `git archive`.
   - El usuario crea el archivo de variables.
   - `build`, `up --wait` y `ps`.
-- [ ] **D5. Comprobaciones públicas.** TLS válido, redirección HTTP→HTTPS, cabeceras, `/api/salud` 200 y 401 sin sesión.
-- [ ] **D6. Datos.** Catálogos de ejemplo (primero `--prueba`, después la carga) y 3 cuentas demo.
-- [ ] **D7. Límite por IP en producción.** 429 desde el servidor, sigue en 429 con un XFF falso y 401 desde el Mac del usuario.
-- [ ] **D8. Informe de cierre.** Pendientes de seguridad y riesgos del servidor compartido.
+- [x] **D5. Comprobaciones públicas.** TLS válido, redirección HTTP→HTTPS, cabeceras, `/api/salud` 200 y 401 sin sesión.
+- [x] **D6. Datos.** Catálogos de ejemplo (primero `--prueba`, después la carga) y 3 cuentas demo.
+- [x] **D7. Límite por IP en producción.** 429 desde el servidor, sigue en 429 con un XFF falso y 401 desde el Mac del usuario.
+- [x] **D8. Informe de cierre.** Pendientes de seguridad y riesgos del servidor compartido.
 
 ## Criterios de aceptación
 
@@ -85,7 +85,49 @@ TDD no está configurado en el proyecto, así que se usan checks funcionales:
   - `npm run lint` rc=0 · `npm run typecheck` rc=0.
   - `npm test` rc=0: 26 de 26 reglas de base, Jest 321/321, Vitest 173/173.
   - `npm run e2e` rc=0: 3 de 3 flujos.
+- **D3:**
+  - Commit `330d3bb`.
+  - `gentle-ai review assess --base-ref main --committed-only`: riesgo medio (`executable_change` en el Caddyfile), 193 líneas, `review_due=false` (`under_budget`). Queda pendiente en el tramo.
+  - Push de `despliegue-traefik` y PR #8 hacia `main`. Se espera que el CI falle en `npm audit` por `cross-spawn`; el merge lo decide el usuario.
+- **D4 (03-12-2026):**
+  - El usuario creó el archivo de variables (permisos 600, 10 variables; claves de 48, 48, 48 y 64 caracteres). Ya existía de una corrida suya anterior y su comando no lo sobrescribió.
+  - Primer intento fallido. El `umask` del usuario en el servidor es `0007`, así que el árbol extraído quedó en `660`/`770`:
+    - `postgres` no pudo leer `00_roles.sh` («Permission denied»): la base quedó sin roles ni base `ipss`.
+    - `migrar` falló con `EACCES` en `prisma.config.ts`, que se había copiado a la imagen con `660`.
+  - Corrección:
+    - `docker compose down -v`: se borraron los 5 volúmenes `ipss_*` recién creados y vacíos.
+    - `chmod go=rX` sobre el árbol, sin tocar el archivo de variables, que sigue en 600.
+    - Reconstrucción de las imágenes.
+    - Nota en `docs/instalacion.md` («Permisos»).
+  - Resultado: `build` en 3 min 47 s; `up -d --wait` con rc=0.
+  - `migrar`: `Exited (0)`. `bd`, `api`, `web`, `proxy` y `respaldo`: healthy, sin puertos publicados en el equipo.
+- **D5:**
+  - Certificado de Let's Encrypt (YR1) para `ipss.futura.cl`, válido hasta el 03-03-2027.
+  - `/`: HTTP/2 200 con HSTS, CSP estricta, `nosniff` y `Referrer-Policy`, sin `Server` ni `X-Powered-By`.
+  - `http://` → 301 a `https://`.
+  - `/api/salud` 200, con la base en `ok`.
+  - `/api/registros` sin sesión: 401.
+- **D6:**
+  - `catalogos --prueba`, luego la carga: 4 sectores, 10 carreras, 52 asignaturas y módulos, 6 canales.
+  - Tres cuentas activas, según `usuarios listar`:
+    - Carla: DIRECTOR_SECTORIAL, Ingeniería y Tecnologías.
+    - Matías: DIRECTOR_CARRERA, Ingeniería en Informática.
+    - Paula: ASEGURAMIENTO_CALIDAD.
+  - Las claves temporales están en `~/ipss/claves-iniciales.txt` (600) y no pasaron por la conversación.
+- **D7:**
+  - Desde el servidor, 20 intentos dan 401 y el 21.º da 429.
+  - Con `X-Forwarded-For` y `CF-Connecting-IP` falsos sigue en 429: la IP no se puede falsear.
+  - Desde el Mac del usuario da 401: cada cliente tiene su propio contador.
+- **D8:** informe entregado en la conversación. Queda pendiente que el usuario confirme el ingreso en el navegador con una cuenta demo.
+
+## Pendientes
+
+- **Medio.** Actualizar `cross-spawn` a 7.1.2 desde el 06-12. Con eso vuelve el CI verde y la publicación por etiqueta en GHCR.
+- **Medio.** `proxy` y `web` corren con privilegios por defecto. Falta agregar `cap_drop`, `no-new-privileges` y `NET_BIND_SERVICE`.
+- **Medio.** Los respaldos no van cifrados y quedan en el mismo equipo. Falta una copia fuera del servidor.
+- **Bajo.** El `readTimeout` de 60 s de Traefik limita los envíos grandes.
+- **Servidor compartido.** Las observaciones para quien lo administra se retiraron de este documento porque el repositorio es público. Deben comunicarse por un canal privado.
 
 ## Siguiente paso
 
-D3: commit de unidad de trabajo, evaluación de revisión nativa, push y PR.
+El usuario confirma el ingreso en el navegador, lee las claves y borra el archivo. Las decisiones sobre el merge de PR #8 y sobre los pendientes son suyas.

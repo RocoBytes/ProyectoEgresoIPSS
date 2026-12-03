@@ -13,6 +13,12 @@ Guía para TI. Se instala con Docker Compose; no hace falta Node ni compilar nad
 
 Copiar al servidor la carpeta `infra/` completa (incluye `compose.yaml`, `Caddyfile`, `bd/` y `respaldo/`). Las imágenes se descargan de GHCR.
 
+**Permisos:** los archivos deben ser legibles por cualquier usuario (`644`, y `755` en directorios y scripts). Dentro de los contenedores, `postgres` lee `bd/00_roles.sh` y `node` lee lo que la imagen copió del repositorio, y ninguno de los dos es dueño de esos archivos.
+- Con un `umask` restrictivo, por ejemplo `0007`, quedan en `660` y ocurren dos fallas:
+  - La base se crea sin roles ni base `ipss`. Hay que borrar el volumen `ipss_bd_datos` antes de reintentar.
+  - `migrar` falla con `EACCES`.
+- Copiar con `umask 022` o corregir después con `chmod -R go=rX` sobre el árbol, sin incluir el archivo de variables, que va con `600`. Si se construyen las imágenes en el servidor, hay que corregir los permisos antes de `docker compose build`.
+
 ## Variables
 
 Se definen en `infra/.env` (copiar `infra/.env.ejemplo` y completar; el archivo no va al repositorio) o en el entorno. Si falta una obligatoria, `docker compose` se detiene con un mensaje.
