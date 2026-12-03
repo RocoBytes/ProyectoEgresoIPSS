@@ -1,0 +1,42 @@
+# Variante para un servidor donde un Traefik existente ya ocupa el 80 y el 443 (ADR 0023).
+# Se usa junto al archivo base: `docker compose -f compose.yaml -f compose.traefik.yaml ...`
+# o con `COMPOSE_FILE=compose.yaml:compose.traefik.yaml` en el archivo de variables.
+# El modo autónomo (solo compose.yaml) no cambia. Solo `proxy` se une a la red de Traefik;
+# api, web y bd siguen aisladas en sus redes.
+services:
+  proxy:
+    # Traefik es dueño de los puertos publicados.
+    ports: !reset []
+    environment:
+      # Caddy sirve HTTP plano dentro de la red: Traefik termina el TLS. Sin `http://` Caddy intentaría
+      # obtener su propio certificado y redirigiría a HTTPS.
+      DOMINIO: http://${DOMINIO:?Falta DOMINIO, defina el dominio público, por ejemplo perfil.ipss.cl}
+      # Subred de la red de Traefik: Caddy confía en su X-Forwarded-For para ver la IP real del usuario.
+      PROXIES_ADICIONALES: ${SUBRED_TRAEFIK:?Falta SUBRED_TRAEFIK, subred de la red de Traefik (docker network inspect)}
+    networks: [frontal, traefik]
+    # Los nombres de entrypoint (http, https), el certresolver (letsencrypt) y el middleware (https-redirect@file)
+    # son los del Traefik de este servidor: hay que adaptarlos si se usa en otro.
+    labels:
+      traefik.enable: "true"
+      # Restricción del provider de Docker de este Traefik: solo atiende contenedores con esta etiqueta.
+      traefik.migrated: "true"
+      traefik.docker.network: ${RED_TRAEFIK}
+      traefik.http.routers.ipss-http.entrypoints: http
+      traefik.http.routers.ipss-http.rule: "Host(`${DOMINIO}`) && !PathPrefix(`/.well-known/acme-challenge`)"
+      traefik.http.routers.ipss-http.middlewares: https-redirect@file
+      traefik.http.routers.ipss-http.service: ipss
+      traefik.http.routers.ipss-https.entrypoints: https
+      traefik.http.routers.ipss-https.rule: "Host(`${DOMINIO}`)"
+      traefik.http.routers.ipss-https.tls.certresolver: letsencrypt
+      traefik.http.routers.ipss-https.service: ipss
+      traefik.http.services.ipss.loadbalancer.server.port: "80"
+
+  api:
+    environment:
+      # Cliente → Traefik → Caddy → API: dos saltos de confianza (Caddy agrega la IP de Traefik al X-Forwarded-For).
+      TRUST_PROXY: "2"
+
+networks:
+  traefik:
+    external: true
+    name: ${RED_TRAEFIK:?Falta RED_TRAEFIK, nombre de la red Docker de Traefik}
