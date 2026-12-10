@@ -13,22 +13,19 @@ export function detalleBase(cambios: Partial<DetalleRegistro> = {}): DetalleRegi
     nivelImpacto: 'ASIGNATURA',
     objeto: 'Programación',
     recurso: null,
-    descripcion: 'Actualizar los contenidos de programación del segundo semestre.',
+    procedencia: 'Consejo de Carrera',
+    tipoModificacion: 'Actualización de contenidos',
+    retroalimentacion: 'Actualizar los contenidos de programación del segundo semestre.',
+    resumenAjuste: null,
+    incorporacion: null,
+    fechaSolicitud: '2026-05-02',
+    fechaAplicacion: null,
     fechaComprometida: '2026-06-10',
-    fechaEfectiva: null,
     comentarioCierre: null,
     motivoAnulacion: null,
     evidenciaCierre: null,
     creadoEn: '2026-05-02T15:00:00Z',
-    sesion: {
-      id: 'se1',
-      canal: 'Comité sectorial',
-      fecha: '2026-05-02',
-      instancia: 'Comité de mayo',
-      participantes: ['Ana', 'Beto'],
-      creadoPor: 'Paula Rojas',
-      evidencias: { acta: null, fotos: [] },
-    },
+    sesion: null,
     historial: [{ tipo: 'CREACION', fecha: '2026-05-02T15:00:00Z', usuario: 'Paula Rojas' }],
     otrosRegistros: [],
     permisos: { puedeModificar: true },
@@ -36,29 +33,55 @@ export function detalleBase(cambios: Partial<DetalleRegistro> = {}): DetalleRegi
   };
 }
 
-const compromiso = (r: DetalleRegistro, hoy: string) => pasosTrazabilidad(r, hoy)[2]?.detalle;
+const aplicacion = (r: DetalleRegistro, hoy: string) => pasosTrazabilidad(r, hoy)[2];
 
 describe('trazabilidad', () => {
-  it('abierto: faltan, vence hoy y vencido hace', () => {
-    expect(compromiso(detalleBase(), '2026-06-05')).toBe('faltan 5 días');
-    expect(compromiso(detalleBase(), '2026-06-09')).toBe('faltan 1 día');
-    expect(compromiso(detalleBase(), '2026-06-10')).toBe('vence hoy');
-    expect(compromiso(detalleBase(), '2026-06-13')).toBe('vencido hace 3 días');
-    expect(pasosTrazabilidad(detalleBase(), '2026-06-05')[3]?.valor).toBe('Pendiente');
+  it('abierto sin fecha de aplicación: queda pendiente', () => {
+    const paso = aplicacion(detalleBase(), '2026-06-13');
+    expect(paso).toMatchObject({ nombre: 'Aplicación', valor: 'Pendiente', clase: '', detalle: 'pendiente de aplicación' });
+    expect(pasosTrazabilidad(detalleBase(), '2026-06-13')[3]).toMatchObject({
+      nombre: 'Cierre',
+      valor: 'Pendiente',
+      detalle: 'requiere fecha de aplicación y evidencia',
+    });
   });
-  it('cerrado: en plazo o con atraso', () => {
-    const cerrado = detalleBase({ estado: 'CERRADO', fechaEfectiva: '2026-06-10' });
-    expect(compromiso(cerrado, '2026-07-01')).toBe('cumplido en plazo');
-    expect(pasosTrazabilidad(cerrado, '2026-07-01')[3]).toMatchObject({ nombre: 'Cierre', valor: '10-06-2026' });
-    expect(compromiso(detalleBase({ estado: 'CERRADO', fechaEfectiva: '2026-06-12' }), '2026-07-01')).toBe('cumplido con 2 días de atraso');
+
+  it('abierto vencido: lo dice con los días de atraso', () => {
+    const paso = aplicacion(detalleBase({ vencido: true }), '2026-06-13');
+    expect(paso).toMatchObject({ clase: 'alerta', detalle: 'vencido hace 3 días' });
   });
-  it('anulado', () => {
+
+  it('abierto con fecha de aplicación: registrada y pendiente de cierre', () => {
+    const paso = aplicacion(detalleBase({ fechaAplicacion: '2026-06-09' }), '2026-06-13');
+    expect(paso).toMatchObject({ clase: 'hecho', valor: '09-06-2026', detalle: 'registrada, pendiente de cierre' });
+  });
+
+  it('cerrado: la aplicación y el cierre muestran la fecha de aplicación', () => {
+    const r = detalleBase({ estado: 'CERRADO', fechaAplicacion: '2026-06-10' });
+    expect(aplicacion(r, '2026-07-01')).toMatchObject({ clase: 'hecho', detalle: 'con evidencia' });
+    expect(pasosTrazabilidad(r, '2026-07-01')[3]).toMatchObject({ clase: 'ok', nombre: 'Cierre', valor: '10-06-2026' });
+  });
+
+  it('anulado: la aplicación queda sin efecto y el último paso es la anulación', () => {
     const r = detalleBase({ estado: 'ANULADO', historial: [{ tipo: 'ANULACION', fecha: '2026-06-01T15:00:00Z', usuario: 'X' }] });
-    expect(compromiso(r, '2026-07-01')).toBe('sin efecto por la anulación');
-    expect(pasosTrazabilidad(r, '2026-07-01')[3]).toMatchObject({ nombre: 'Anulación', valor: '01-06-2026' });
+    expect(aplicacion(r, '2026-07-01')).toMatchObject({ clase: '', detalle: 'sin efecto por la anulación' });
+    expect(pasosTrazabilidad(r, '2026-07-01')[3]).toMatchObject({ clase: 'neutro', nombre: 'Anulación', valor: '01-06-2026' });
   });
+
+  it('solicitud usa la procedencia y registro usa el tipo de modificación', () => {
+    const pasos = pasosTrazabilidad(detalleBase(), '2026-06-13');
+    expect(pasos[0]).toMatchObject({ nombre: 'Solicitud', valor: '02-05-2026', detalle: 'Consejo de Carrera' });
+    expect(pasos[1]).toMatchObject({ nombre: 'Registro', detalle: 'Actualización de contenidos' });
+  });
+
+  it('sin procedencia ni tipo usa los textos por defecto', () => {
+    const pasos = pasosTrazabilidad(detalleBase({ procedencia: null, tipoModificacion: null }), '2026-06-13');
+    expect(pasos[0]?.detalle).toBe('Sin procedencia');
+    expect(pasos[1]?.detalle).toBe('Sin tipo de modificación');
+  });
+
   it('textos del historial', () => {
-    const r = detalleBase({ motivoAnulacion: 'Duplicado' });
+    const r = detalleBase({ motivoAnulacion: 'Duplicado', fechaAplicacion: '2026-06-10', evidenciaCierre: { id: 'e1', nombreOriginal: 'malla.pdf', mime: 'application/pdf', tamano: 100, sha256: 'abc' } });
     expect(textoHistorial({ tipo: 'CREACION', fecha: '', usuario: '' }, r)).toBe('Registro creado en estado abierto.');
     expect(
       textoHistorial(
@@ -67,13 +90,17 @@ describe('trazabilidad', () => {
           fecha: '',
           usuario: '',
           cambios: {
-            fechaComprometida: { antes: '2026-06-10', despues: '2026-06-20' },
-            descripcion: { antes: 'Texto anterior', despues: 'Nuevo' },
+            retroalimentacion: { antes: 'Texto anterior', despues: 'Nuevo' },
+            resumenAjuste: { antes: null, despues: 'Resumen' },
           },
         },
         r,
       ),
-    ).toBe('Cambió la fecha comprometida de 10-06-2026 a 20-06-2026 y la descripción (antes: “Texto anterior”).');
+    ).toBe('Cambió la retroalimentación, el resumen del ajuste.');
+    expect(textoHistorial({ tipo: 'EDICION', fecha: '', usuario: '', cambios: {} }, r)).toBe('Se editó el registro.');
+    expect(textoHistorial({ tipo: 'CIERRE', fecha: '', usuario: '' }, r)).toBe(
+      'Cerrado con fecha de aplicación 10-06-2026 y evidencia “malla.pdf”.',
+    );
     expect(textoHistorial({ tipo: 'ANULACION', fecha: '', usuario: '' }, r)).toBe('Anulado. Motivo: Duplicado');
   });
 });

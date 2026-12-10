@@ -10,11 +10,14 @@ vi.mock('../comun/descargar', () => ({ guardarArchivo: vi.fn() }));
 const fila = (n: number): FilaRegistro => ({
   id: `r${String(n)}`,
   correlativo: `R-2026-${String(n).padStart(3, '0')}`,
-  sesion: { id: 's1', fecha: '2026-05-02' },
+  fechaSolicitud: '2026-05-02',
   carrera: { id: 'c1', nombre: 'Informática' },
+  asignatura: 'Programación',
+  procedencia: 'Comité',
+  tipoModificacion: 'Actualización de contenidos',
   nivelImpacto: 'ASIGNATURA',
   objeto: 'Programación',
-  canal: 'Comité',
+  fechaAplicacion: null,
   fechaComprometida: '2026-06-10',
   estado: 'ABIERTO',
   vencido: false,
@@ -37,7 +40,13 @@ function preparar(entrada: string, listado: string, total: number, exportacion?:
   return {
     ...simularApi({
       'GET /api/catalogos': () =>
-        respuestaJson(200, { sectores: [{ id: 's1', nombre: 'Tecnologías' }], carreras: [{ id: 'c1', nombre: 'Informática', sectorId: 's1' }], canales: [] }),
+        respuestaJson(200, {
+          sectores: [{ id: 's1', nombre: 'Tecnologías' }],
+          carreras: [{ id: 'c1', nombre: 'Informática', sectorId: 's1' }],
+          canales: [],
+          procedencias: [{ id: 'p1', nombre: 'Comité' }],
+          tiposModificacion: [{ id: 't1', nombre: 'Actualización de contenidos' }],
+        }),
       'GET /api/acceso/yo': () => respuestaJson(200, usuarios[rolActual]),
       'GET /api/registros/anios': () => respuestaJson(200, [2026]),
       [`GET ${listado}`]: () => respuestaJson(200, { filas: total === 0 ? [] : [fila(1)], total, pagina: 1, porPagina: 10 }),
@@ -124,7 +133,7 @@ describe('Exportar a Excel', () => {
   });
 });
 
-describe('Nueva sesión en la cabecera', () => {
+describe('Nuevo ajuste en la cabecera', () => {
   it.each([
     ['DIRECTOR_SECTORIAL', true],
     ['DIRECTOR_CARRERA', true],
@@ -134,20 +143,20 @@ describe('Nueva sesión en la cabecera', () => {
     preparar('/registros', '/api/registros', 1);
     await botonListo();
     if (visible) {
-      const enlace = await screen.findByRole('link', { name: 'Nueva sesión' });
-      expect(enlace.getAttribute('href')).toBe('/sesiones/nueva');
+      const enlace = await screen.findByRole('link', { name: 'Nuevo ajuste' });
+      expect(enlace.getAttribute('href')).toBe('/ajustes/nuevo');
     } else {
       // Se espera a que la sesión cargue para no confundir "aún no llega" con "no corresponde".
-      await waitFor(() => expect(screen.queryByRole('link', { name: 'Nueva sesión' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('link', { name: 'Nuevo ajuste' })).toBeNull());
       await new Promise((r) => setTimeout(r, 50));
-      expect(screen.queryByRole('link', { name: 'Nueva sesión' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Nuevo ajuste' })).toBeNull();
     }
   });
 
   it('va junto al botón de exportar y después de él', async () => {
     preparar('/registros', '/api/registros', 1);
     const exportar = await botonListo();
-    const enlace = await screen.findByRole('link', { name: 'Nueva sesión' });
+    const enlace = await screen.findByRole('link', { name: 'Nuevo ajuste' });
     expect(exportar.compareDocumentPosition(enlace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(exportar.parentElement).toBe(enlace.parentElement);
   });
