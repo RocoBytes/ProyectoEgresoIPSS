@@ -25,8 +25,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Bloquea ante cualquier vulnerabilidad conocida en dependencias de producción.
-      - run: npm audit --omit=dev
+      # Bloquea ante vulnerabilidades altas o críticas conocidas en dependencias de producción.
+      # El umbral es `high` a propósito: los 5 avisos moderados que quedan viven en el árbol de
+      # exceljs (glob <=14.0.5, archiver, archiver-utils, zip-stream). Su única corrección es
+      # glob 15, ESM puro, que rompería a los consumidores CJS (archiver, jest). Se revisan,
+      # no bloquean. Cualquier aviso alto o crítico sí detiene el flujo.
+      - run: npm audit --omit=dev --audit-level=high
       # Comprueba que cada paquete instalado tenga la firma de su registro.
       - run: npm audit signatures
       - run: npm run lint
