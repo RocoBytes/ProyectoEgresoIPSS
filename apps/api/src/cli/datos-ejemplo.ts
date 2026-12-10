@@ -36,6 +36,36 @@ export const CANALES_EJEMPLO: readonly string[] = [
   'Otro',
 ];
 
+// Procedencias y tipos de modificación de «Nuevo Ajuste». El Excel con estas listas no existe:
+// son una propuesta inicial y viven en tablas editables para corregirlas con UPDATE.
+export const PROCEDENCIAS_EJEMPLO: readonly string[] = [
+  'Consejo de Carrera',
+  'Comité Curricular',
+  'Dirección de Escuela',
+  'Dirección Académica',
+  'Aseguramiento de la Calidad',
+  'Comisión de Autoevaluación',
+  'Docentes',
+  'Estudiantes',
+  'Egresados',
+  'Empleadores',
+  'Proceso de Acreditación',
+];
+
+export const TIPOS_MODIFICACION_EJEMPLO: readonly string[] = [
+  'Creación de asignatura',
+  'Eliminación de asignatura',
+  'Actualización de contenidos',
+  'Cambio de prerrequisitos',
+  'Cambio de créditos',
+  'Cambio de horas',
+  'Cambio de metodología',
+  'Cambio de evaluación',
+  'Reordenamiento en la malla',
+  'Redenominación',
+  'Sin modificación',
+];
+
 export interface UsuarioEjemplo {
   nombre: string;
   correo: string;

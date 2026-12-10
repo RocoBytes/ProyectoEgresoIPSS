@@ -88,6 +88,24 @@ model Canal {
   @@map("canal")
 }
 
+/// Catálogo editable de procedencias de la información. Se corrige con UPDATE, nunca con una migración.
+model ProcedenciaInformacion {
+  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre String  @unique
+  activo Boolean @default(true)
+
+  @@map("procedencia_informacion")
+}
+
+/// Catálogo editable de tipos de modificación. Se corrige con UPDATE, nunca con una migración.
+model TipoModificacion {
+  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre String  @unique
+  activo Boolean @default(true)
+
+  @@map("tipo_modificacion")
+}
+
 model VersionMalla {
   id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   carreraId    String     @map("carrera_id") @db.Uuid

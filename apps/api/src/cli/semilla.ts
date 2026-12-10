@@ -3,13 +3,15 @@ import { PrismaClient } from '../generated/prisma/client';
 import { ContrasenasService } from '../acceso/contrasenas.service';
 import { DIRECTORIO_EVIDENCIAS_DESARROLLO } from '../configuracion';
 import { sembrarRegistros, type ResumenRegistros } from './sembrar-registros';
-import { CANALES_EJEMPLO, CARRERAS_EJEMPLO, CLAVE_EJEMPLO, SECTORES_EJEMPLO, USUARIOS_EJEMPLO } from './datos-ejemplo';
+import { CANALES_EJEMPLO, CARRERAS_EJEMPLO, CLAVE_EJEMPLO, PROCEDENCIAS_EJEMPLO, SECTORES_EJEMPLO, TIPOS_MODIFICACION_EJEMPLO, USUARIOS_EJEMPLO } from './datos-ejemplo';
 
 export interface ResumenSemilla {
   sectores: number;
   carreras: number;
   asignaturas: number;
   canales: number;
+  procedencias: number;
+  tiposModificacion: number;
   usuariosNuevos: number;
   datosDelPrototipo: ResumenRegistros;
 }
@@ -56,6 +58,14 @@ export async function sembrar(prisma: PrismaClient, directorioEvidencias = proce
     await prisma.canal.upsert({ where: { nombre }, create: { nombre }, update: {} });
   }
 
+  for (const nombre of PROCEDENCIAS_EJEMPLO) {
+    await prisma.procedenciaInformacion.upsert({ where: { nombre }, create: { nombre }, update: {} });
+  }
+
+  for (const nombre of TIPOS_MODIFICACION_EJEMPLO) {
+    await prisma.tipoModificacion.upsert({ where: { nombre }, create: { nombre }, update: {} });
+  }
+
   const contrasenas = new ContrasenasService();
   let usuariosNuevos = 0;
   for (const datos of USUARIOS_EJEMPLO) {
@@ -78,7 +88,16 @@ export async function sembrar(prisma: PrismaClient, directorioEvidencias = proce
   }
 
   const datosDelPrototipo = await sembrarRegistros(prisma, contrasenas, directorioEvidencias, { sectores, carreras });
-  return { sectores: sectores.size, carreras: carreras.size, asignaturas, canales: CANALES_EJEMPLO.length, usuariosNuevos, datosDelPrototipo };
+  return {
+    sectores: sectores.size,
+    carreras: carreras.size,
+    asignaturas,
+    canales: CANALES_EJEMPLO.length,
+    procedencias: PROCEDENCIAS_EJEMPLO.length,
+    tiposModificacion: TIPOS_MODIFICACION_EJEMPLO.length,
+    usuariosNuevos,
+    datosDelPrototipo,
+  };
 }
 
 async function principal(): Promise<void> {
@@ -95,7 +114,7 @@ async function principal(): Promise<void> {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     const r = await sembrar(prisma);
-    console.log(`Semilla aplicada: ${r.sectores} sectores, ${r.carreras} carreras, ${r.asignaturas} asignaturas y módulos, ${r.canales} canales y ${r.usuariosNuevos} usuarios nuevos, más ${r.datosDelPrototipo.usuariosInactivos} inactivos, ${r.datosDelPrototipo.mallas} mallas, ${r.datosDelPrototipo.sesiones} sesiones y ${r.datosDelPrototipo.registros} registros nuevos.`);
+    console.log(`Semilla aplicada: ${r.sectores} sectores, ${r.carreras} carreras, ${r.asignaturas} asignaturas y módulos, ${r.canales} canales, ${r.procedencias} procedencias y ${r.tiposModificacion} tipos de modificación, ${r.usuariosNuevos} usuarios nuevos, más ${r.datosDelPrototipo.usuariosInactivos} inactivos, ${r.datosDelPrototipo.mallas} mallas, ${r.datosDelPrototipo.sesiones} sesiones y ${r.datosDelPrototipo.registros} registros nuevos.`);
   } finally {
     await prisma.$disconnect();
   }

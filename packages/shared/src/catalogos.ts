@@ -6,6 +6,10 @@ export interface RespuestaCatalogos {
   carreras: Array<ReferenciaNombrada & { sectorId: string }>;
   /** Solo canales activos; «Otro» va al final. */
   canales: ReferenciaNombrada[];
+  /** Solo procedencias activas, en orden alfabético. */
+  procedencias: ReferenciaNombrada[];
+  /** Solo tipos de modificación activos, en orden alfabético. */
+  tiposModificacion: ReferenciaNombrada[];
 }
 
 /** Respuesta de GET /api/catalogos/carreras/:id/objetos. */
