@@ -34,6 +34,21 @@ export class AlcanceService {
     }
   }
 
+  /**
+   * Dirección Sectorial: los sectores que tiene asignados. Dirección de Carrera: los sectores donde tiene
+   * alguna carrera. Calidad: ninguno. Es la regla para crear una reunión y para vincularle ajustes.
+   */
+  async puedeCrearEnSector(usuario: UsuarioAutenticado, sectorId: string): Promise<boolean> {
+    switch (usuario.rol) {
+      case 'DIRECTOR_SECTORIAL':
+        return (await this.prisma.usuarioSector.count({ where: { usuarioId: usuario.id, sectorId } })) > 0;
+      case 'DIRECTOR_CARRERA':
+        return (await this.prisma.carrera.count({ where: { sectorId, usuarios: { some: { usuarioId: usuario.id } } } })) > 0;
+      case 'ASEGURAMIENTO_CALIDAD':
+        return false;
+    }
+  }
+
   async alcanceDe(usuario: UsuarioAutenticado): Promise<Alcance> {
     switch (usuario.rol) {
       case 'DIRECTOR_SECTORIAL': {

@@ -38,8 +38,9 @@ Cada participante es una fila propia de la reunión: `nombre`, `profesion`, `car
 
 **S5. API de reuniones.**
 - `POST /api/reuniones` → 201 `{ reunion: ReunionResumen }`.
-- `GET /api/reuniones` → listado paginado con folio «REU-AAAA-NNN» generado por la base, fecha, sector, instancia, tipo de instancia, cantidad de participantes, cantidad de ajustes y quién la creó.
+- `GET /api/reuniones` → listado paginado por fecha descendente, con fecha, sector, instancia, tipo de instancia, cantidad de participantes, cantidad de ajustes y quién la creó. No hay folio propio: la reunión se identifica por su `id`, y en pantalla por su fecha e instancia. Inventar un correlativo habría exigido otro contador y otro trigger sin que el cliente lo pidiera.
 - `GET /api/reuniones/:id` → detalle con participantes ordenados, evidencia de origen (acta y fotos) y ajustes vinculados.
+- El diálogo de vínculo reutiliza `GET /api/registros?sectorId=…&estado=ABIERTO&q=…`: no hay endpoint de candidatos.
 - El listado y el detalle se filtran por el alcance del usuario, igual que registros.
 
 **S6. Vínculo reunión → ajustes.**
@@ -53,7 +54,7 @@ Cada participante es una fila propia de la reunión: `nombre`, `profesion`, `car
 Sector, tipo de instancia, fecha, nombre de la reunión, participantes (tabla con nombre, profesión, cargo, organización y vínculo, con alta y baja de filas) y acta. Las validaciones se repiten en Zod antes de enviar y el servidor sigue siendo la autoridad.
 
 **S8. Web: listado `/reuniones` y detalle `/reuniones/:id`.**
-Entrada «Reuniones» en el menú lateral. El listado muestra folio, fecha, sector, instancia, tipo, participantes y ajustes. El detalle muestra la reunión, sus participantes, el acta y los ajustes vinculados con un diálogo para agregar o quitar ajustes del sector.
+Entrada «Reuniones» en el menú lateral. El listado muestra fecha, sector, instancia, tipo, participantes y ajustes. El detalle muestra la reunión, sus participantes, el acta y los ajustes vinculados con un diálogo para agregar o quitar ajustes del sector.
 
 **S9. El detalle del ajuste muestra su reunión de origen.**
 La tarjeta «Reunión de origen» muestra los participantes estructurados cuando existen y, en el histórico, los textos libres tal como se guardaron. «Otros registros de la reunión» se deriva del vínculo.
@@ -71,9 +72,9 @@ Crear una reunión exige al menos una carrera del sector dentro del alcance modi
 ## Tasks
 
 - **T1 (S1).** ✅ `bfe6479` — Renombrado `Sesion` → `Reunion`: migración `20261210140000_renombrado_reunion` con `ALTER TABLE RENAME`, modelos Prisma, `proteger_registro()`/`auditar_registro()`, shared (`sesiones.ts` → `ajustes.ts` + `evidencias.ts`), API, semilla, web, pruebas y documentación. Evidencia: `npm test` → BD 26/26 + migración 9/9, API 322/322, Web 177/177; lint y typecheck en 0; `T7b` comprueba que el vínculo cambia y no deja huella de edición.
-- **T2 (S2, S3, S4).** `inline` — Migración `20261210150000_participantes`: `reunion.sector_id` nulable con su `FK` e índice, tabla `participante` con los `CHECK` de nombre, orden y cargo/organización, enum `tipo_vinculo` y `GRANT INSERT`. Modelos Prisma y pruebas de BD. Commit 2.
-- **T3 (S5).** `inline` — `packages/shared`: tipos de reunión, participante, vínculo y respuestas. Commit 3.
-- **T4 (S2, S3, S4, S5, S10).** `inline` — API `ReunionesModule`: alta multipart, listado, detalle, alcance y pruebas. Commit 4.
+- **T2 (S2, S3, S4).** ✅ `05dd076` — Migración `20261210150000_participantes`: `reunion.sector_id` nulable con su `FK` e índice, tabla `participante` con los `CHECK` de nombre, orden y cargo/organización, enum `tipo_vinculo` y `GRANT INSERT`. Modelos Prisma y pruebas de BD. Evidencia: `npm run test:bd` → 37 correctas (incluye los seis casos `T7c`), migración 9/9; typecheck en 0.
+- **T3 (S5).** ✅ — `packages/shared/src/reuniones.ts` (`TipoVinculo`, `ParticipanteDatos`, `ParticipanteRegistrado`, `NuevaReunion`, `ReunionResumen`, `RespuestaListadoReuniones`, `AjusteVinculado`, `RespuestaReunionCreada`, `DetalleReunion`, `VinculosReunion`) y `ReunionDelRegistro.participantesEstructurados`; `registros.service.ts` ya los lee. Commit 4, junto con T4.
+- **T4 (S2, S3, S4, S5, S10).** ✅ — API `ReunionesModule`: alta multipart con acta obligatoria (reutiliza `SubidaEvidenciasInterceptor` y `ValidadorArchivos`), listado paginado, detalle con participantes, evidencias y ajustes, `AlcanceService.puedeCrearEnSector` y `apps/api/test/reuniones.e2e-spec.ts` (8 casos). Evidencia: `npm test` → BD 37 correctas + migración 9/9, API 330/330 (33 suites), Web 177/177; lint y typecheck en 0. Commit 4.
 - **T5 (S6, S10).** `inline` — API `PATCH /api/reuniones/:id/vinculos` con las reglas de sector y alcance, y sus pruebas. Commit 5.
 - **T6 (S7).** `inline` — Web: `/reuniones/nueva`. Commit 6.
 - **T7 (S8).** `inline` — Web: `/reuniones`, `/reuniones/:id`, menú y rutas. Commit 7.
@@ -94,6 +95,10 @@ Todas las tareas van `inline`: ninguna cumple el disparador de escritor delegado
 
 **D4b. `auditar_registro()` excluye `reunion_id` del historial de cambios.** Vincular una reunión no es una edición del ajuste: `textoHistorial` solo sabe nombrar retroalimentación, resumen e incorporación, así que un cambio de `reunion_id` aparecería como «Se editó el registro.» con dos UUID en el detalle. El vínculo se ve en el detalle del ajuste y en el de la reunión.
 
+**D6. `ReunionResumen.sector` es nulable.** Las reuniones históricas no tienen sector y no se rellenan hacia atrás; el listado lo refleja en vez de inventar uno. El panel web muestra «—» para ese caso.
+
+**D7. Los mensajes de largo y de campo obligatorio se ordenan en el DTO.** `class-validator` registra los decoradores de abajo hacia arriba y `aplanarErrores` se queda con la primera restricción que falla, así que `@MaxLength` va arriba: un valor ausente responde «Escribe…» / «Indica…» y solo un texto demasiado largo responde «admite como máximo…». La prueba de API fija ambos mensajes.
+
 **D5. `Canal` no se renombra.** En pantalla es «Tipo de instancia», pero el catálogo sigue siendo `canal` en la base y la API. Renombrar dos cosas a la vez habría hecho ilegible la revisión; queda anotado como deuda de nombres en `docs/contexto-proyecto.md`.
 
 ## Entrega
@@ -113,3 +118,5 @@ Alcance aprobado en la conversación: participantes como foto por reunión (sin 
 **L3** — Estrategia de entrega elegida por el usuario (10-12-2026): «single-pr con size:exception», con una previsión de ~1400 líneas autoradas.
 
 **L4** — Exploración previa (10-12-2026). El módulo API `sesiones` se eliminó en `0ee464f`, pero su historial (`b0e4c5d:apps/api/src/sesiones/*`, `b0e4c5d:apps/web/src/sesiones/*`) sirve de plantilla para el alta multipart con acta. Hoy el modelo `Sesion` solo sobrevive como contenedor histórico: `Registro.sesionId` y `Evidencia.sesionId`. `SubidaEvidenciasInterceptor` y `ValidadorArchivos` siguen vigentes y son reutilizables tal cual. `AlcanceService.puedeModificarCarrera` es la autoridad de permisos. La función `auditar_registro()` referencia `NEW.sesion_id`, así que el renombrado de columna obliga a reescribirla en la misma migración.
+
+**L5** — T3 y T4 (10-12-2026). Decisiones tomadas al implementar: el listado no lleva folio (S5 enmendada) y `ReunionResumen.sector` es nulable (D6) porque el histórico no tiene sector. Al probar el alta apareció un defecto de mensajes: con `@MaxLength` abajo, un `cargo` ausente respondía «El cargo admite como máximo 120 caracteres.» en vez de «Indica el cargo…»; se reordenaron los decoradores de `nombre`, `cargo`, `organizacion` e `instancia` (D7) y la prueba de API comprueba los dos mensajes. El detalle se probó vinculando un ajuste por SQL, porque `PATCH /vinculos` es T5.

@@ -31,5 +31,17 @@ export type {
   RespuestaListadoRegistros,
   ReunionDelRegistro,
 } from './registros.js';
+export type {
+  AjusteVinculado,
+  DetalleReunion,
+  NuevaReunion,
+  ParticipanteDatos,
+  ParticipanteRegistrado,
+  RespuestaListadoReuniones,
+  RespuestaReunionCreada,
+  ReunionResumen,
+  TipoVinculo,
+  VinculosReunion,
+} from './reuniones.js';
 export type { ConteoPorEstado, IndicadoresPanel, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, RespuestaPanel } from './reportes.js';
 export type { DatosMallaNueva, RespuestaMallas, VersionMallaListada } from './mallas.js';

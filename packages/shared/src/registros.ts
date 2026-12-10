@@ -2,6 +2,7 @@ import type { ReferenciaNombrada } from './acceso.js';
 import type { EstadoRegistro } from './index.js';
 import type { NivelImpacto } from './ajustes.js';
 import type { EvidenciaResumen } from './evidencias.js';
+import type { ParticipanteRegistrado } from './reuniones.js';
 
 /** Filtro `estado` del listado: VENCIDO es un ABIERTO con fecha comprometida anterior a hoy. */
 export type FiltroEstado = EstadoRegistro | 'VENCIDO';
@@ -61,7 +62,10 @@ export interface ReunionDelRegistro {
   canal: string;
   fecha: string;
   instancia: string;
+  /** Participantes del histórico, tal como se escribieron. */
   participantes: string[];
+  /** Participantes estructurados de las reuniones nuevas; vacío en el histórico. */
+  participantesEstructurados: ParticipanteRegistrado[];
   creadoPor: string;
   evidencias: { acta: EvidenciaResumen | null; fotos: EvidenciaResumen[] };
 }
