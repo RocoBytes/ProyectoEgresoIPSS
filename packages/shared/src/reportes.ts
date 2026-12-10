@@ -1,5 +1,3 @@
-import type { NivelImpacto } from './sesiones.js';
-
 /** Registros por estado. «abiertos» incluye los vencidos. */
 export interface ConteoPorEstado {
   cerrados: number;
@@ -40,14 +38,15 @@ export interface PanelAnio {
   meses: number[];
 }
 
-export interface PanelCanal {
+export interface PanelProcedencia {
   id: string;
   nombre: string;
   total: number;
 }
 
-export interface PanelNivel {
-  nivel: NivelImpacto;
+export interface PanelTipoModificacion {
+  id: string;
+  nombre: string;
   total: number;
 }
 
@@ -58,15 +57,15 @@ export interface PanelGrupo extends ConteoPorEstado {
   total: number;
 }
 
-export interface PanelSesion {
+export interface PanelAjuste {
   id: string;
+  correlativo: string;
+  /** Fecha de solicitud, AAAA-MM-DD. */
   fecha: string;
-  instancia: string;
-  canal: string;
-  creadoPor: string;
-  /** Solo cuenta los registros que cumplen el filtro. */
-  ajustes: number;
-  primerRegistroId: string;
+  carrera: string;
+  asignatura: string | null;
+  procedencia: string | null;
+  estado: 'ABIERTO' | 'CERRADO' | 'ANULADO';
 }
 
 /** Respuesta de GET /api/reportes/panel. */
@@ -74,13 +73,13 @@ export interface RespuestaPanel {
   anio: number;
   /** AAAA-MM-DD en Santiago. */
   hoy: string;
-  /** Años de las sesiones con registros, sin filtros, de más reciente a más antiguo. */
+  /** Años de las fechas de solicitud con registros, sin filtros, de más reciente a más antiguo. */
   aniosDisponibles: number[];
   indicadores: IndicadoresPanel;
   porMes: PanelMes[];
   porAnio: PanelAnio[];
-  porCanal: PanelCanal[];
-  porNivel: PanelNivel[];
+  porProcedencia: PanelProcedencia[];
+  porTipoModificacion: PanelTipoModificacion[];
   porGrupo: PanelGrupo[];
-  ultimasSesiones: PanelSesion[];
+  ultimosAjustes: PanelAjuste[];
 }

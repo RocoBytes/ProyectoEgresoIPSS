@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { DetalleRegistro, EdicionRegistro, EntradaHistorial, EvidenciaResumen, FilaRegistro, RespuestaAnios, RespuestaEdicion, RespuestaListadoRegistros } from '@ipss/shared';
 import { AlcanceService } from '../acceso/alcance.service';
 import type { UsuarioAutenticado } from '../acceso/usuario-autenticado';
@@ -42,31 +42,38 @@ export class RegistrosService {
         skip: (pagina - 1) * POR_PAGINA,
         take: POR_PAGINA,
         select: {
-          id: true, correlativo: true, nivelImpacto: true, recurso: true, estado: true, fechaComprometida: true,
-          sesion: { select: { id: true, fecha: true, canal: { select: { nombre: true } } } },
+          id: true, correlativo: true, nivelImpacto: true, recurso: true, estado: true,
+          fechaSolicitud: true, fechaAplicacion: true, fechaComprometida: true,
           carrera: { select: { id: true, nombre: true } },
           asignatura: { select: { nombre: true } },
           versionMalla: { select: { anio: true } },
+          procedencia: { select: { nombre: true } },
+          tipoModificacion: { select: { nombre: true } },
+          sesion: { select: { canal: { select: { nombre: true } } } },
         },
       }),
     ]);
     const resultado: FilaRegistro[] = filas.map((f) => ({
       id: f.id,
       correlativo: f.correlativo,
-      sesion: { id: f.sesion.id, fecha: deFechaBd(f.sesion.fecha) },
+      fechaSolicitud: deFechaBd(f.fechaSolicitud),
       carrera: f.carrera,
+      asignatura: f.asignatura?.nombre ?? null,
+      // En el histórico la procedencia se rellenó desde el canal; el canal queda como último recurso.
+      procedencia: f.procedencia?.nombre ?? f.sesion?.canal.nombre ?? null,
+      tipoModificacion: f.tipoModificacion?.nombre ?? null,
       nivelImpacto: f.nivelImpacto,
       objeto: textoDelObjeto({ nivelImpacto: f.nivelImpacto, carrera: f.carrera.nombre, asignatura: f.asignatura?.nombre, anioMalla: f.versionMalla?.anio, recurso: f.recurso }),
-      canal: f.sesion.canal.nombre,
-      fechaComprometida: deFechaBd(f.fechaComprometida),
+      fechaAplicacion: f.fechaAplicacion === null ? null : deFechaBd(f.fechaAplicacion),
+      fechaComprometida: f.fechaComprometida === null ? null : deFechaBd(f.fechaComprometida),
       estado: f.estado,
-      vencido: f.estado === 'ABIERTO' && f.fechaComprometida < hoy,
+      vencido: f.estado === 'ABIERTO' && f.fechaComprometida !== null && f.fechaComprometida < hoy,
     }));
     return { filas: resultado, total, pagina, porPagina: POR_PAGINA };
   }
 
   async anios(): Promise<RespuestaAnios> {
-    const filas = await this.prisma.$queryRaw<Array<{ anio: number }>>`SELECT DISTINCT EXTRACT(YEAR FROM s.fecha)::int AS anio FROM sesion s WHERE EXISTS (SELECT 1 FROM registro r WHERE r.sesion_id = s.id) ORDER BY 1 DESC`;
+    const filas = await this.prisma.$queryRaw<Array<{ anio: number }>>`SELECT DISTINCT EXTRACT(YEAR FROM r.fecha_solicitud)::int AS anio FROM registro r ORDER BY 1 DESC`;
     return filas.map((f) => f.anio);
   }
 
@@ -77,6 +84,8 @@ export class RegistrosService {
         carrera: { include: { sector: true } },
         asignatura: true,
         versionMalla: true,
+        procedencia: true,
+        tipoModificacion: true,
         evidenciaCierre: true,
         sesion: {
           include: {
@@ -96,7 +105,7 @@ export class RegistrosService {
 
     const tiposEstado = { ABIERTO: 'CREACION', CERRADO: 'CIERRE', ANULADO: 'ANULACION' } as const;
     const estados: EntradaHistorial[] = r.historialEstados.map((h) => ({ tipo: tiposEstado[h.estadoNuevo], fecha: h.creadoEn.toISOString(), usuario: h.usuario.nombre }));
-    // Un cierre o una anulación también deja un historial_cambio (fecha efectiva, evidencia...) con la misma marca de tiempo: no es una edición.
+    // Un cierre o una anulación también deja un historial_cambio (fecha de aplicación, evidencia...) con la misma marca de tiempo: no es una edición.
     const marcasDeEstado = new Set(r.historialEstados.map((h) => h.creadoEn.getTime()));
     const ediciones: EntradaHistorial[] = r.historialCambios
       .filter((h) => !marcasDeEstado.has(h.creadoEn.getTime()))
@@ -108,7 +117,7 @@ export class RegistrosService {
       }));
     const historial = [...estados, ...ediciones].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
-    const evidencias = r.sesion.evidencias;
+    const evidencias = r.sesion?.evidencias ?? [];
     const acta = evidencias.find((e) => e.mime === 'application/pdf');
     const modificable = r.estado === 'ABIERTO' && (await this.alcance.puedeModificarCarrera(usuario, r.carreraId));
     let motivoConsulta: string | undefined;
@@ -119,30 +128,37 @@ export class RegistrosService {
       id: r.id,
       correlativo: r.correlativo,
       estado: r.estado,
-      vencido: r.estado === 'ABIERTO' && r.fechaComprometida < hoy,
+      vencido: r.estado === 'ABIERTO' && r.fechaComprometida !== null && r.fechaComprometida < hoy,
       sector: { id: r.carrera.sector.id, nombre: r.carrera.sector.nombre },
       carrera: { id: r.carrera.id, nombre: r.carrera.nombre },
       nivelImpacto: r.nivelImpacto,
       objeto: objeto(r),
       recurso: r.recurso,
-      descripcion: r.descripcion,
-      fechaComprometida: deFechaBd(r.fechaComprometida),
-      fechaEfectiva: r.fechaEfectiva === null ? null : deFechaBd(r.fechaEfectiva),
+      procedencia: r.procedencia?.nombre ?? r.sesion?.canal.nombre ?? null,
+      tipoModificacion: r.tipoModificacion?.nombre ?? null,
+      retroalimentacion: r.retroalimentacion,
+      resumenAjuste: r.resumenAjuste,
+      incorporacion: r.incorporacion,
+      fechaSolicitud: deFechaBd(r.fechaSolicitud),
+      fechaAplicacion: r.fechaAplicacion === null ? null : deFechaBd(r.fechaAplicacion),
+      fechaComprometida: r.fechaComprometida === null ? null : deFechaBd(r.fechaComprometida),
       comentarioCierre: r.comentarioCierre,
       motivoAnulacion: r.motivoAnulacion,
       evidenciaCierre: r.evidenciaCierre === null ? null : resumen(r.evidenciaCierre),
       creadoEn: r.creadoEn.toISOString(),
-      sesion: {
-        id: r.sesion.id,
-        canal: r.sesion.canal.nombre,
-        fecha: deFechaBd(r.sesion.fecha),
-        instancia: r.sesion.instancia,
-        participantes: r.sesion.participantes,
-        creadoPor: r.sesion.creador.nombre,
-        evidencias: { acta: acta === undefined ? null : resumen(acta), fotos: evidencias.filter((e) => e.mime.startsWith('image/')).map(resumen) },
-      },
+      sesion: r.sesion === null
+        ? null
+        : {
+            id: r.sesion.id,
+            canal: r.sesion.canal.nombre,
+            fecha: deFechaBd(r.sesion.fecha),
+            instancia: r.sesion.instancia,
+            participantes: r.sesion.participantes,
+            creadoPor: r.sesion.creador.nombre,
+            evidencias: { acta: acta === undefined ? null : resumen(acta), fotos: evidencias.filter((e) => e.mime.startsWith('image/')).map(resumen) },
+          },
       historial,
-      otrosRegistros: r.sesion.registros.map((o) => ({ id: o.id, correlativo: o.correlativo, carrera: o.carrera.nombre, nivelImpacto: o.nivelImpacto, objeto: objeto(o as unknown as typeof r) })),
+      otrosRegistros: (r.sesion?.registros ?? []).map((o) => ({ id: o.id, correlativo: o.correlativo, carrera: o.carrera.nombre, nivelImpacto: o.nivelImpacto, objeto: objeto(o as unknown as typeof r) })),
       permisos: modificable || motivoConsulta === undefined ? { puedeModificar: modificable } : { puedeModificar: false, motivoConsulta },
     };
   }
@@ -154,18 +170,16 @@ export class RegistrosService {
   async editar(usuario: UsuarioAutenticado, id: string, cambios: EdicionRegistro): Promise<RespuestaEdicion> {
     const actual = await this.prisma.registro.findUnique({
       where: { id },
-      select: { descripcion: true, fechaComprometida: true, carreraId: true, carrera: { select: { nombre: true } }, sesion: { select: { fecha: true } } },
+      select: { retroalimentacion: true, resumenAjuste: true, incorporacion: true, carreraId: true, carrera: { select: { nombre: true } } },
     });
     if (actual === null) throw new NotFoundException('No encontramos ese registro');
     if (!(await this.alcance.puedeModificarCarrera(usuario, actual.carreraId))) {
       throw new ForbiddenException(await this.motivoDeConsulta(usuario, actual.carrera.nombre));
     }
-    if (cambios.fechaComprometida !== undefined && cambios.fechaComprometida < deFechaBd(actual.sesion.fecha)) {
-      throw new BadRequestException({ statusCode: 400, message: 'La solicitud tiene datos inválidos', errores: [{ campo: 'fechaComprometida', mensaje: 'No puede ser anterior a la sesión.' }] });
-    }
     const data: Prisma.RegistroUpdateInput = {};
-    if (cambios.descripcion !== undefined && cambios.descripcion !== actual.descripcion) data.descripcion = cambios.descripcion;
-    if (cambios.fechaComprometida !== undefined && cambios.fechaComprometida !== deFechaBd(actual.fechaComprometida)) data.fechaComprometida = aFechaBd(cambios.fechaComprometida);
+    if (cambios.retroalimentacion !== undefined && cambios.retroalimentacion !== actual.retroalimentacion) data.retroalimentacion = cambios.retroalimentacion;
+    if (cambios.resumenAjuste !== undefined && cambios.resumenAjuste !== (actual.resumenAjuste ?? '')) data.resumenAjuste = cambios.resumenAjuste === '' ? null : cambios.resumenAjuste;
+    if (cambios.incorporacion !== undefined && cambios.incorporacion !== actual.incorporacion) data.incorporacion = cambios.incorporacion;
     if (Object.keys(data).length === 0) return { sinCambios: true };
     // Un registro cerrado o anulado lo rechaza el trigger de la base y el filtro global lo traduce a 409.
     await this.prisma.registro.update({ where: { id }, data: { ...data, actualizador: { connect: { id: usuario.id } } } });

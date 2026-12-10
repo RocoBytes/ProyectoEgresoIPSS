@@ -1,14 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ConteoPorEstado, NivelImpacto, PanelAnio, PanelCanal, PanelGrupo, PanelMes, PanelNivel, PanelSesion, RespuestaPanel } from '@ipss/shared';
-import { ordenarCanales, porNombre } from '../catalogos/catalogos.service';
+import type { ConteoPorEstado, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, RespuestaPanel } from '@ipss/shared';
+import { porNombre } from '../catalogos/catalogos.service';
 import { hoyEnSantiago } from '../comun/fecha-texto';
 import { RELOJ, type Reloj } from '../comun/reloj';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PanelDto } from './dto/panel.dto';
 
-const NIVELES: readonly NivelImpacto[] = ['RECURSO', 'ASIGNATURA', 'MODULO', 'MALLA', 'PERFIL_INGRESO', 'PERFIL_EGRESO'];
-const MAXIMO_SESIONES = 5;
+const MAXIMO_AJUSTES = 5;
 
 type Estado = 'ABIERTO' | 'CERRADO' | 'ANULADO';
 
@@ -20,7 +19,7 @@ const sumar = (c: ConteoPorEstado, estado: Estado, n: number): void => {
 };
 const totalDe = (c: ConteoPorEstado): number => c.cerrados + c.abiertos + c.anulados;
 
-/** Indicadores del panel. Todo se agrega en la base; el año de un registro es el de la fecha de su sesión, no el del correlativo. */
+/** Indicadores del panel. Todo se agrega en la base; el año de un ajuste es el de su fecha de solicitud. */
 @Injectable()
 export class ReportesService {
   constructor(
@@ -34,16 +33,16 @@ export class ReportesService {
     const anio = filtros.anio ?? this.anioPorDefecto(aniosDisponibles, Number(hoy.slice(0, 4)));
 
     // Siempre valores enlazados (`${}`), nunca texto concatenado.
-    const alcance = Prisma.sql`${filtros.sectorId === undefined ? Prisma.empty : Prisma.sql`AND ca.sector_id = ${filtros.sectorId}::uuid`} ${filtros.carreraId === undefined ? Prisma.empty : Prisma.sql`AND ca.id = ${filtros.carreraId}::uuid`}`;
-    const delAnio = Prisma.sql`AND EXTRACT(YEAR FROM s.fecha)::int = ${anio}::int`;
+    const alcance = Prisma.sql`${filtros.sectorId === undefined ? Prisma.empty : Prisma.sql`AND ca.sector_id = ${filtros.sectorId}::uuid`} ${filtros.carreraId === undefined ? Prisma.empty : Prisma.sql`AND ca.id = ${filtros.carreraId}::uuid`} ${filtros.procedenciaId === undefined ? Prisma.empty : Prisma.sql`AND r.procedencia_id = ${filtros.procedenciaId}::uuid`}`;
+    const delAnio = Prisma.sql`AND EXTRACT(YEAR FROM r.fecha_solicitud)::int = ${anio}::int`;
 
-    const [mensual, cifras, canales, niveles, grupos, sesiones, carrerasEnAlcance] = await Promise.all([
+    const [mensual, cifras, procedencias, tipos, grupos, ajustes, carrerasEnAlcance] = await Promise.all([
       this.mensual(alcance),
       this.cifras(alcance, delAnio, hoy),
-      this.porCanal(alcance, delAnio),
-      this.porNivel(alcance, delAnio),
+      this.porProcedencia(alcance, delAnio),
+      this.porTipoModificacion(alcance, delAnio),
       this.porGrupo(alcance, delAnio, filtros.sectorId !== undefined),
-      this.ultimasSesiones(alcance, delAnio),
+      this.ultimosAjustes(alcance, delAnio),
       this.prisma.carrera.count({ where: { ...(filtros.sectorId === undefined ? {} : { sectorId: filtros.sectorId }), ...(filtros.carreraId === undefined ? {} : { id: filtros.carreraId }) } }),
     ]);
 
@@ -86,10 +85,10 @@ export class ReportesService {
       },
       porMes,
       porAnio,
-      porCanal: canales,
-      porNivel: niveles,
+      porProcedencia: procedencias,
+      porTipoModificacion: tipos,
       porGrupo: grupos,
-      ultimasSesiones: sesiones,
+      ultimosAjustes: ajustes,
     };
   }
 
@@ -99,49 +98,56 @@ export class ReportesService {
   }
 
   private async aniosDisponibles(): Promise<number[]> {
-    const filas = await this.prisma.$queryRaw<Array<{ anio: number }>>`SELECT DISTINCT EXTRACT(YEAR FROM s.fecha)::int AS anio FROM sesion s WHERE EXISTS (SELECT 1 FROM registro r WHERE r.sesion_id = s.id) ORDER BY 1 DESC`;
+    const filas = await this.prisma.$queryRaw<Array<{ anio: number }>>`SELECT DISTINCT EXTRACT(YEAR FROM r.fecha_solicitud)::int AS anio FROM registro r ORDER BY 1 DESC`;
     return filas.map((f) => f.anio);
   }
 
   /** Un solo recorrido por año, mes y estado alimenta las series por mes y por año y el comparativo con el año anterior. */
   private async mensual(alcance: Prisma.Sql): Promise<Array<{ anio: number; mes: number; estado: Estado; n: number }>> {
     return this.prisma.$queryRaw`
-      SELECT EXTRACT(YEAR FROM s.fecha)::int AS anio, EXTRACT(MONTH FROM s.fecha)::int AS mes, r.estado::text AS estado, count(*)::int AS n
-      FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id
+      SELECT EXTRACT(YEAR FROM r.fecha_solicitud)::int AS anio, EXTRACT(MONTH FROM r.fecha_solicitud)::int AS mes, r.estado::text AS estado, count(*)::int AS n
+      FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
       WHERE TRUE ${alcance}
       GROUP BY 1, 2, 3`;
   }
 
   private async cifras(alcance: Prisma.Sql, delAnio: Prisma.Sql, hoy: string): Promise<{ vencidos: number; enPlazo: number; carreras: number }> {
+    // Vencidos y en plazo solo cuentan los registros con fecha comprometida (el histórico);
+    // los ajustes nuevos no fijan una, así que no participan de esas dos métricas.
     const filas = await this.prisma.$queryRaw<Array<{ vencidos: number; en_plazo: number; carreras: number }>>`
       SELECT count(*) FILTER (WHERE r.estado = 'ABIERTO' AND r.fecha_comprometida < ${hoy}::date)::int AS vencidos,
-             count(*) FILTER (WHERE r.estado = 'CERRADO' AND r.fecha_efectiva <= r.fecha_comprometida)::int AS en_plazo,
+             count(*) FILTER (WHERE r.estado = 'CERRADO' AND r.fecha_aplicacion <= r.fecha_comprometida)::int AS en_plazo,
              count(DISTINCT r.carrera_id)::int AS carreras
-      FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id
+      FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
       WHERE TRUE ${alcance} ${delAnio}`;
     const f = filas[0];
     return { vencidos: f?.vencidos ?? 0, enPlazo: f?.en_plazo ?? 0, carreras: f?.carreras ?? 0 };
   }
 
-  private async porCanal(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelCanal[]> {
-    const filas = await this.prisma.$queryRaw<Array<{ id: string; nombre: string; n: number }>>`
-      SELECT cn.id, cn.nombre, count(*)::int AS n
-      FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id JOIN canal cn ON cn.id = s.canal_id
+  /** Ajustes por procedencia de la información; los históricos sin procedencia se agrupan aparte. */
+  private async porProcedencia(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelProcedencia[]> {
+    const filas = await this.prisma.$queryRaw<Array<{ id: string | null; nombre: string | null; n: number }>>`
+      SELECT pi.id, pi.nombre, count(*)::int AS n
+      FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
+           LEFT JOIN procedencia_informacion pi ON pi.id = r.procedencia_id
       WHERE TRUE ${alcance} ${delAnio}
-      GROUP BY cn.id, cn.nombre`;
-    return ordenarCanales(filas.map((f) => ({ id: f.id, nombre: f.nombre, total: f.n })));
+      GROUP BY pi.id, pi.nombre`;
+    return filas
+      .map((f) => ({ id: f.id ?? '', nombre: f.nombre ?? 'Sin procedencia', total: f.n }))
+      .sort((a, b) => (a.nombre === 'Sin procedencia' ? 1 : b.nombre === 'Sin procedencia' ? -1 : porNombre(a, b)));
   }
 
-  private async porNivel(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelNivel[]> {
-    const filas = await this.prisma.$queryRaw<Array<{ nivel: NivelImpacto; n: number }>>`
-      SELECT r.nivel_impacto::text AS nivel, count(*)::int AS n
-      FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id
+  /** Ajustes por tipo de modificación; los históricos anteriores al catálogo se agrupan aparte. */
+  private async porTipoModificacion(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelTipoModificacion[]> {
+    const filas = await this.prisma.$queryRaw<Array<{ id: string | null; nombre: string | null; n: number }>>`
+      SELECT tm.id, tm.nombre, count(*)::int AS n
+      FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
+           LEFT JOIN tipo_modificacion tm ON tm.id = r.tipo_modificacion_id
       WHERE TRUE ${alcance} ${delAnio}
-      GROUP BY 1`;
-    return NIVELES.flatMap((nivel) => {
-      const n = filas.find((f) => f.nivel === nivel)?.n ?? 0;
-      return n > 0 ? [{ nivel, total: n }] : [];
-    });
+      GROUP BY tm.id, tm.nombre`;
+    return filas
+      .map((f) => ({ id: f.id ?? '', nombre: f.nombre ?? 'Sin tipo', total: f.n }))
+      .sort((a, b) => (a.nombre === 'Sin tipo' ? 1 : b.nombre === 'Sin tipo' ? -1 : porNombre(a, b)));
   }
 
   /** Por sector; con un sector elegido, por carrera de ese sector. */
@@ -149,12 +155,12 @@ export class ReportesService {
     const filas = porCarrera
       ? await this.prisma.$queryRaw<Array<{ id: string; nombre: string; estado: Estado; n: number }>>`
           SELECT ca.id, ca.nombre, r.estado::text AS estado, count(*)::int AS n
-          FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id
+          FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
           WHERE TRUE ${alcance} ${delAnio}
           GROUP BY ca.id, ca.nombre, r.estado`
       : await this.prisma.$queryRaw<Array<{ id: string; nombre: string; estado: Estado; n: number }>>`
           SELECT se.id, se.nombre, r.estado::text AS estado, count(*)::int AS n
-          FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id JOIN sector se ON se.id = ca.sector_id
+          FROM registro r JOIN carrera ca ON ca.id = r.carrera_id JOIN sector se ON se.id = ca.sector_id
           WHERE TRUE ${alcance} ${delAnio}
           GROUP BY se.id, se.nombre, r.estado`;
     const grupos = new Map<string, PanelGrupo>();
@@ -168,16 +174,18 @@ export class ReportesService {
     return [...grupos.values()].sort(porNombre);
   }
 
-  private async ultimasSesiones(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelSesion[]> {
-    const filas = await this.prisma.$queryRaw<Array<{ id: string; fecha: string; instancia: string; canal: string; creado_por: string; ajustes: number; primero: string }>>`
-      SELECT s.id, to_char(s.fecha, 'YYYY-MM-DD') AS fecha, s.instancia, cn.nombre AS canal, u.nombre AS creado_por,
-             count(*)::int AS ajustes, (array_agg(r.id ORDER BY r.anio, r.numero))[1] AS primero
-      FROM registro r JOIN sesion s ON s.id = r.sesion_id JOIN carrera ca ON ca.id = r.carrera_id
-           JOIN canal cn ON cn.id = s.canal_id JOIN usuario u ON u.id = s.creado_por
+  private async ultimosAjustes(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelAjuste[]> {
+    const filas = await this.prisma.$queryRaw<Array<{ id: string; correlativo: string; fecha: string; carrera: string; asignatura: string | null; procedencia: string | null; estado: Estado }>>`
+      SELECT r.id, r.correlativo, to_char(r.fecha_solicitud, 'YYYY-MM-DD') AS fecha, ca.nombre AS carrera,
+             a.nombre AS asignatura, COALESCE(pi.nombre, cn.nombre) AS procedencia, r.estado::text AS estado
+      FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
+           LEFT JOIN asignatura a ON a.id = r.asignatura_id
+           LEFT JOIN procedencia_informacion pi ON pi.id = r.procedencia_id
+           LEFT JOIN sesion s ON s.id = r.sesion_id
+           LEFT JOIN canal cn ON cn.id = s.canal_id
       WHERE TRUE ${alcance} ${delAnio}
-      GROUP BY s.id, s.fecha, s.instancia, s.creado_en, cn.nombre, u.nombre
-      ORDER BY s.fecha DESC, s.creado_en DESC, s.id DESC
-      LIMIT ${MAXIMO_SESIONES}::int`;
-    return filas.map((f) => ({ id: f.id, fecha: f.fecha, instancia: f.instancia, canal: f.canal, creadoPor: f.creado_por, ajustes: f.ajustes, primerRegistroId: f.primero }));
+      ORDER BY r.fecha_solicitud DESC, r.creado_en DESC, r.id DESC
+      LIMIT ${MAXIMO_AJUSTES}::int`;
+    return filas;
   }
 }

@@ -48,8 +48,8 @@ describe('correlativo del registro desde el número 1000 (e2e contra PostgreSQL 
       const emitidos: Array<{ correlativo: string; numero: number }> = [];
       for (let i = 0; i < 3; i += 1) {
         const { rows } = await cliente.query<{ correlativo: string; numero: number }>(
-          `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por)
-           VALUES ($1, $2, 'PERFIL_EGRESO', 'descripcion', '2026-12-01', $3) RETURNING correlativo, numero`,
+          `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+           VALUES ($1, $2, 'PERFIL_EGRESO', 'descripcion de prueba', '2026-11-01', '2026-12-01', $3) RETURNING correlativo, numero`,
           [sesionId, carreraId, usuarioId],
         );
         const fila = rows[0];

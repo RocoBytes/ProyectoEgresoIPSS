@@ -17,7 +17,7 @@ describe('reglas del objeto según el nivel (CHECK y trigger)', () => {
   afterAll(() => cliente.end());
 
   const insertar = (carrera: string, nivel: string, asignatura?: string | null, malla?: string | null, recurso?: string | null) =>
-    cliente.query("INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, descripcion, fecha_comprometida, actualizado_por) VALUES ($1, $2, $3, $4, $5, $6, 'Descripción de prueba suficiente', '2026-06-01', $7)", [sesionId, carrera, nivel, asignatura, malla, recurso, e.sectorial.id]);
+    cliente.query("INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, $3, $4, $5, $6, 'Descripción de prueba suficiente', '2026-01-10', '2026-06-01', $7)", [sesionId, carrera, nivel, asignatura, malla, recurso, e.sectorial.id]);
 
   it.each([
     ['RECURSO', () => [e.asignaturaA, null, 'Guía']],

@@ -1,7 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { stream } from 'exceljs';
 import type { Response } from 'express';
-import type { NivelImpacto } from '@ipss/shared';
 import { aFechaBd, deFechaBd, hoyEnSantiago } from '../comun/fecha-texto';
 import { textoDelObjeto } from '../comun/objeto-registro';
 import { RELOJ, type Reloj } from '../comun/reloj';
@@ -14,32 +13,23 @@ export const MAXIMO_FILAS_EXPORTACION = 20_000;
 const TAMANO_LOTE = 1000;
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const NIVELES: Readonly<Record<NivelImpacto, string>> = {
-  RECURSO: 'Recurso',
-  ASIGNATURA: 'Asignatura',
-  MODULO: 'Módulo',
-  MALLA: 'Malla',
-  PERFIL_INGRESO: 'Perfil de ingreso',
-  PERFIL_EGRESO: 'Perfil de egreso',
-};
 const ESTADOS = { ABIERTO: 'Abierto', CERRADO: 'Cerrado', ANULADO: 'Anulado' } as const;
 
 const COLUMNAS: ReadonlyArray<{ titulo: string; ancho: number }> = [
   { titulo: 'N°', ancho: 14 },
-  { titulo: 'Año', ancho: 7 },
-  { titulo: 'Fecha de la sesión', ancho: 16 },
-  { titulo: 'Instancia', ancho: 30 },
-  { titulo: 'Canal', ancho: 26 },
+  { titulo: 'Fecha de solicitud', ancho: 16 },
+  { titulo: 'Fecha de aplicación', ancho: 16 },
   { titulo: 'Sector', ancho: 24 },
   { titulo: 'Carrera', ancho: 34 },
-  { titulo: 'Nivel de impacto', ancho: 18 },
+  { titulo: 'Asignatura', ancho: 36 },
   { titulo: 'Objeto afectado', ancho: 36 },
-  { titulo: 'Recurso', ancho: 24 },
-  { titulo: 'Descripción', ancho: 60 },
-  { titulo: 'Fecha comprometida', ancho: 18 },
+  { titulo: 'Procedencia de la información', ancho: 30 },
+  { titulo: 'Tipo de modificación', ancho: 28 },
+  { titulo: 'Incorporación', ancho: 13 },
+  { titulo: 'Retroalimentación', ancho: 60 },
+  { titulo: 'Resumen del ajuste', ancho: 40 },
   { titulo: 'Estado', ancho: 11 },
   { titulo: 'Vencido', ancho: 9 },
-  { titulo: 'Fecha efectiva', ancho: 15 },
   { titulo: 'Comentario de cierre', ancho: 40 },
   { titulo: 'Motivo de anulación', ancho: 40 },
   { titulo: 'Registrado por', ancho: 26 },
@@ -109,37 +99,39 @@ export class ExportacionRegistrosService {
               skip: desde,
               take: this.tamanoLote,
               select: {
-                correlativo: true, nivelImpacto: true, recurso: true, descripcion: true, estado: true, fechaComprometida: true, fechaEfectiva: true,
+                correlativo: true, nivelImpacto: true, recurso: true, retroalimentacion: true, resumenAjuste: true, incorporacion: true, estado: true,
+                fechaSolicitud: true, fechaAplicacion: true, fechaComprometida: true,
                 comentarioCierre: true, motivoAnulacion: true, creadoEn: true,
-                sesion: { select: { fecha: true, instancia: true, canal: { select: { nombre: true } }, creador: { select: { nombre: true } } } },
+                sesion: { select: { canal: { select: { nombre: true } } } },
+                procedencia: { select: { nombre: true } },
+                tipoModificacion: { select: { nombre: true } },
+                actualizador: { select: { nombre: true } },
                 carrera: { select: { nombre: true, sector: { select: { nombre: true } } } },
                 asignatura: { select: { nombre: true } },
                 versionMalla: { select: { anio: true } },
               },
             });
             for (const r of filas) {
-              const fechaSesion = deFechaBd(r.sesion.fecha);
               // Solo textos y números: un valor que empiece por = + - o @ queda como texto, nunca como fórmula.
               hoja
                 .addRow([
                   r.correlativo,
-                  Number(fechaSesion.slice(0, 4)),
-                  ddmmaaaa(fechaSesion),
-                  r.sesion.instancia,
-                  r.sesion.canal.nombre,
+                  ddmmaaaa(deFechaBd(r.fechaSolicitud)),
+                  r.fechaAplicacion === null ? '' : ddmmaaaa(deFechaBd(r.fechaAplicacion)),
                   r.carrera.sector.nombre,
                   r.carrera.nombre,
-                  NIVELES[r.nivelImpacto],
+                  r.asignatura?.nombre ?? '',
                   textoDelObjeto({ nivelImpacto: r.nivelImpacto, carrera: r.carrera.nombre, asignatura: r.asignatura?.nombre, anioMalla: r.versionMalla?.anio, recurso: r.recurso }),
-                  r.recurso ?? '',
-                  r.descripcion,
-                  ddmmaaaa(deFechaBd(r.fechaComprometida)),
+                  r.procedencia?.nombre ?? r.sesion?.canal.nombre ?? '',
+                  r.tipoModificacion?.nombre ?? '',
+                  r.incorporacion === null ? '' : r.incorporacion ? 'Sí' : 'No',
+                  r.retroalimentacion,
+                  r.resumenAjuste ?? '',
                   ESTADOS[r.estado],
-                  r.estado === 'ABIERTO' && r.fechaComprometida < hoy ? 'Sí' : 'No',
-                  r.fechaEfectiva === null ? '' : ddmmaaaa(deFechaBd(r.fechaEfectiva)),
+                  r.estado === 'ABIERTO' && r.fechaComprometida !== null && r.fechaComprometida < hoy ? 'Sí' : 'No',
                   r.comentarioCierre ?? '',
                   r.motivoAnulacion ?? '',
-                  r.sesion.creador.nombre,
+                  r.actualizador.nombre,
                   marcaEnSantiago(r.creadoEn),
                 ])
                 .commit();
