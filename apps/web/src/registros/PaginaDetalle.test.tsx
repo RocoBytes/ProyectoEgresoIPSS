@@ -40,7 +40,7 @@ describe('PaginaDetalle', () => {
     expect(screen.getAllByText('Actualización de contenidos').length).toBeGreaterThan(0);
     expect(screen.getByText('Registro creado en estado abierto.')).toBeTruthy();
     expect(screen.getByText('Cambió la retroalimentación.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Sesión de origen' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Reunión de origen' })).toBeNull();
   });
 
   it('un registro cerrado muestra su sello con la fecha de aplicación', async () => {
@@ -85,6 +85,68 @@ describe('PaginaDetalle', () => {
     expect(await screen.findByText('La retroalimentación necesita al menos 20 caracteres.')).toBeTruthy();
     expect(screen.getByText('El resumen del ajuste admite hasta 300 caracteres.')).toBeTruthy();
     expect(api.llamadas).not.toContain('PATCH /api/registros/r1');
+  });
+
+  it('muestra los participantes estructurados de la reunión de origen', async () => {
+    cargar(
+      detalleBase({
+        reunion: {
+          id: 'r1',
+          canal: 'Comité sectorial',
+          fecha: '2026-06-10',
+          instancia: 'Comité sectorial de ingeniería',
+          participantes: [],
+          participantesEstructurados: [
+            {
+              id: 'p1',
+              nombre: 'Marta Ruiz',
+              profesion: 'Ingeniera civil industrial',
+              cargo: 'Gerente de operaciones',
+              organizacion: 'Empresa X',
+              tipoVinculo: 'EMPLEADOR',
+              orden: 0,
+            },
+            { id: 'p2', nombre: 'Luis Paz', profesion: null, cargo: null, organizacion: null, tipoVinculo: 'EGRESADO', orden: 1 },
+          ],
+          creadoPor: 'Paula Rojas',
+          evidencias: { acta: null, fotos: [] },
+        },
+      }),
+    );
+    montar(rutas, '/registros/r1');
+
+    expect(await screen.findByRole('heading', { name: 'Reunión de origen' })).toBeTruthy();
+    expect(screen.getByText('Comité sectorial de ingeniería')).toBeTruthy();
+    expect(screen.getByText('Marta Ruiz')).toBeTruthy();
+    expect(screen.getByText(/Empleador/)).toBeTruthy();
+    expect(screen.getByText('Ingeniera civil industrial · Gerente de operaciones · Empresa X')).toBeTruthy();
+    expect(screen.getByText('Luis Paz')).toBeTruthy();
+    expect(screen.getByText(/Egresado/)).toBeTruthy();
+    expect(screen.queryByText('Participantes del histórico')).toBeNull();
+    expect(screen.queryByText('Sin participantes registrados.')).toBeNull();
+  });
+
+  it('una reunión histórica muestra los participantes tal como se escribieron', async () => {
+    cargar(
+      detalleBase({
+        reunion: {
+          id: 'r2',
+          canal: 'Consejo asesor',
+          fecha: '2023-04-12',
+          instancia: 'Consejo de egresados',
+          participantes: ['Rectoría', 'Dirección Académica'],
+          participantesEstructurados: [],
+          creadoPor: 'Paula Rojas',
+          evidencias: { acta: null, fotos: [] },
+        },
+      }),
+    );
+    montar(rutas, '/registros/r1');
+
+    expect(await screen.findByText('Participantes del histórico')).toBeTruthy();
+    expect(screen.getByText('Rectoría')).toBeTruthy();
+    expect(screen.getByText('Dirección Académica')).toBeTruthy();
+    expect(screen.queryByText('Sin participantes registrados.')).toBeNull();
   });
 
   it('un registro inexistente ofrece volver al listado', async () => {

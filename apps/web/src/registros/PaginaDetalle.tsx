@@ -11,6 +11,7 @@ import { etiquetaNivel } from '../comun/niveles';
 import { Boton } from '../comun/ui/Boton';
 import { cn } from '../comun/ui/cn';
 import { Folio, Pill, Tarjeta } from '../comun/ui/Marcas';
+import { ETIQUETAS_VINCULO } from '../reuniones/vinculos';
 import { obtenerDetalle } from './api';
 import { DialogoAnular } from './DialogoAnular';
 import { DialogoCerrar } from './DialogoCerrar';
@@ -132,13 +133,36 @@ function Contenido({ r }: { r: DetalleRegistro }) {
                 <Dato t="Instancia">{r.reunion.instancia}</Dato>
                 <Dato t="Canal">{r.reunion.canal}</Dato>
                 <Dato t="Fecha">{fechaTexto(r.reunion.fecha)}</Dato>
-                <Dato t="Participantes">
-                  {r.reunion.participantes.map((p) => (
-                    <span key={p} className="block">
-                      {p}
-                    </span>
-                  ))}
-                </Dato>
+                {r.reunion.participantesEstructurados.length > 0 && (
+                  <Dato t="Participantes">
+                    <ul className="grid gap-1.5 text-[13px]">
+                      {r.reunion.participantesEstructurados.map((p) => {
+                        const detalle = [p.profesion, p.cargo, p.organizacion].filter((v) => v !== null && v !== '').join(' · ');
+                        return (
+                          <li key={p.id} className="[overflow-wrap:anywhere]">
+                            <b className="text-navy">{p.nombre}</b>
+                            <span className="text-texto-2"> · {ETIQUETAS_VINCULO[p.tipoVinculo]}</span>
+                            {detalle !== '' && <span className="block text-xs text-texto-2">{detalle}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Dato>
+                )}
+                {r.reunion.participantes.length > 0 && (
+                  <Dato t="Participantes del histórico">
+                    <ul className="grid gap-0.5 text-[13px]">
+                      {r.reunion.participantes.map((p, i) => (
+                        <li key={`${p}-${String(i)}`} className="[overflow-wrap:anywhere]">
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </Dato>
+                )}
+                {r.reunion.participantesEstructurados.length === 0 && r.reunion.participantes.length === 0 && (
+                  <Dato t="Participantes">Sin participantes registrados.</Dato>
+                )}
                 <Dato t="Evidencia de origen">
                   <ul className="grid gap-1.5">
                     {r.reunion.evidencias.acta !== null && <FilaDescarga e={r.reunion.evidencias.acta} />}
