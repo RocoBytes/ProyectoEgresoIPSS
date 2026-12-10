@@ -5,17 +5,16 @@ import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '
 import type { FilaRegistro } from '@ipss/shared';
 import { useSesion } from '../acceso/sesion';
 import { ErrorApi } from '../api/cliente';
+import { obtenerCatalogos, obtenerObjetos } from '../catalogos/api';
 import { guardarArchivo } from '../comun/descargar';
 import { useToast } from '../comun/Toasts';
 import { Aviso } from '../comun/Aviso';
 import { fechaTexto } from '../comun/fecha-texto';
 import { Icono } from '../comun/Icono';
-import { NIVELES, etiquetaNivel } from '../comun/niveles';
 import { plural } from '../comun/plural';
 import { Boton, clasesBoton } from '../comun/ui/Boton';
 import { Campo, Selector } from '../comun/ui/Campo';
 import { Folio, Pill, Tarjeta } from '../comun/ui/Marcas';
-import { obtenerCatalogos, obtenerObjetos } from '../sesiones/api';
 import { exportarRegistros, listarRegistros, obtenerAnios } from './api';
 
 export const ESTADOS = [
@@ -47,20 +46,14 @@ const columnas = [
       </Link>
     ),
   }),
-  col.accessor((f) => f.sesion.fecha, { id: 'sesion', header: 'Sesión', cell: (c) => <span className="whitespace-nowrap">{fechaTexto(c.getValue())}</span> }),
-  col.accessor((f) => f.carrera.nombre, { id: 'carrera', header: 'Carrera' }),
-  col.display({
-    id: 'nivel',
-    header: 'Nivel y objeto',
-    cell: (c) => (
-      <>
-        <b className="block">{etiquetaNivel(c.row.original.nivelImpacto)}</b>
-        <span className="text-texto-2">{c.row.original.objeto}</span>
-      </>
-    ),
+  col.accessor('fechaSolicitud', {
+    header: 'Fecha de solicitud',
+    cell: (c) => <span className="whitespace-nowrap">{fechaTexto(c.getValue())}</span>,
   }),
-  col.accessor('canal', { header: 'Canal' }),
-  col.accessor('fechaComprometida', { header: 'Comprometido', cell: (c) => <span className="whitespace-nowrap">{fechaTexto(c.getValue())}</span> }),
+  col.accessor((f) => f.carrera.nombre, { id: 'carrera', header: 'Carrera' }),
+  col.accessor((f) => f.asignatura ?? f.objeto, { id: 'asignatura', header: 'Asignatura' }),
+  col.accessor((f) => f.procedencia ?? '—', { id: 'procedencia', header: 'Procedencia de la información' }),
+  col.accessor((f) => f.tipoModificacion ?? '—', { id: 'tipo', header: 'Tipo de modificación' }),
   col.display({
     id: 'estado',
     header: 'Estado',
@@ -68,7 +61,7 @@ const columnas = [
   }),
 ];
 
-const PARAMETROS_FILTRO = ['anio', 'sector', 'carrera', 'asignatura', 'canal', 'nivel', 'estado', 'q'] as const;
+const PARAMETROS_FILTRO = ['anio', 'sector', 'carrera', 'asignatura', 'procedencia', 'tipo', 'estado', 'q'] as const;
 
 function numerosDePagina(actual: number, total: number): Array<number | null> {
   const paginas = new Set([1, total, actual - 1, actual, actual + 1].filter((p) => p >= 1 && p <= total));
@@ -122,9 +115,13 @@ export function PaginaRegistros() {
         param: 'asignatura',
         texto: objetos.data?.asignaturas.find((a) => a.id === v('asignatura'))?.nombre ?? 'Asignatura',
       });
-    if (v('canal') !== '')
-      salida.push({ param: 'canal', texto: catalogos.data?.canales.find((c) => c.id === v('canal'))?.nombre ?? v('canal') });
-    if (v('nivel') !== '') salida.push({ param: 'nivel', texto: NIVELES.find((n) => n.valor === v('nivel'))?.etiqueta ?? v('nivel') });
+    if (v('procedencia') !== '')
+      salida.push({
+        param: 'procedencia',
+        texto: catalogos.data?.procedencias.find((p) => p.id === v('procedencia'))?.nombre ?? 'Procedencia',
+      });
+    if (v('tipo') !== '')
+      salida.push({ param: 'tipo', texto: catalogos.data?.tiposModificacion.find((t) => t.id === v('tipo'))?.nombre ?? 'Tipo' });
     if (v('estado') !== '') salida.push({ param: 'estado', texto: ESTADOS.find((e) => e.valor === v('estado'))?.etiqueta ?? v('estado') });
     if (v('q') !== '') salida.push({ param: 'q', texto: `Búsqueda: “${v('q')}”` });
     return salida;
@@ -160,7 +157,8 @@ export function PaginaRegistros() {
       toast(`Se generó ${nombre} con ${plural(total, 'fila', 'filas')}, las mismas del listado.`);
     },
   });
-  const errorExportar = exportar.error === null ? null : exportar.error instanceof ErrorApi ? exportar.error.message : 'No se pudo generar el archivo. Inténtalo de nuevo.';
+  const errorExportar =
+    exportar.error === null ? null : exportar.error instanceof ErrorApi ? exportar.error.message : 'No se pudo generar el archivo. Inténtalo de nuevo.';
   const pagina = lista.data?.pagina ?? 1;
   const porPagina = lista.data?.porPagina ?? 10;
   const paginas = Math.max(1, Math.ceil(total / porPagina));
@@ -184,9 +182,9 @@ export function PaginaRegistros() {
             Exportar a Excel
           </Boton>
           {puedeCrear && (
-            <Link to="/sesiones/nueva" className={clasesBoton({ variante: 'primario' })}>
+            <Link to="/ajustes/nuevo" className={clasesBoton({ variante: 'primario' })}>
               <Icono nombre="mas" />
-              Nueva sesión
+              Nuevo ajuste
             </Link>
           )}
         </div>
@@ -198,7 +196,7 @@ export function PaginaRegistros() {
       )}
 
       <Tarjeta className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-[900px]:grid-cols-1" role="group" aria-label="Filtros">
-        <Campo id="f-anio" etiqueta="Año de la sesión">
+        <Campo id="f-anio" etiqueta="Año de la solicitud">
           <Selector id="f-anio" value={v('anio')} onChange={(e) => cambiar({ anio: e.target.value })}>
             <option value="">Todos</option>
             {(anios.data ?? []).map((a) => (
@@ -240,22 +238,22 @@ export function PaginaRegistros() {
             </Selector>
           </Campo>
         )}
-        <Campo id="f-canal" etiqueta="Canal">
-          <Selector id="f-canal" value={v('canal')} onChange={(e) => cambiar({ canal: e.target.value })}>
-            <option value="">Todos</option>
-            {(catalogos.data?.canales ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
+        <Campo id="f-procedencia" etiqueta="Procedencia de la información">
+          <Selector id="f-procedencia" value={v('procedencia')} onChange={(e) => cambiar({ procedencia: e.target.value })}>
+            <option value="">Todas</option>
+            {(catalogos.data?.procedencias ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
               </option>
             ))}
           </Selector>
         </Campo>
-        <Campo id="f-nivel" etiqueta="Nivel de impacto">
-          <Selector id="f-nivel" value={v('nivel')} onChange={(e) => cambiar({ nivel: e.target.value })}>
+        <Campo id="f-tipo" etiqueta="Tipo de modificación">
+          <Selector id="f-tipo" value={v('tipo')} onChange={(e) => cambiar({ tipo: e.target.value })}>
             <option value="">Todos</option>
-            {NIVELES.map((n) => (
-              <option key={n.valor} value={n.valor}>
-                {n.etiqueta}
+            {(catalogos.data?.tiposModificacion ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nombre}
               </option>
             ))}
           </Selector>
@@ -322,7 +320,7 @@ export function PaginaRegistros() {
 
       {lista.data !== undefined && total > 0 && (
         <div className="overflow-x-auto rounded-r border border-borde bg-superficie">
-          <table className="w-full min-w-[820px] text-left text-[13px]">
+          <table className="w-full min-w-[880px] text-left text-[13px]">
             <thead className="bg-superficie-2 text-xs text-texto-2">
               {tabla.getHeaderGroups().map((g) => (
                 <tr key={g.id}>

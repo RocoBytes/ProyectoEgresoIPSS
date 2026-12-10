@@ -88,6 +88,26 @@ model Canal {
   @@map("canal")
 }
 
+/// Catálogo editable de procedencias de la información. Se corrige con UPDATE, nunca con una migración.
+model ProcedenciaInformacion {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre    String     @unique
+  activo    Boolean    @default(true)
+  registros Registro[]
+
+  @@map("procedencia_informacion")
+}
+
+/// Catálogo editable de tipos de modificación. Se corrige con UPDATE, nunca con una migración.
+model TipoModificacion {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre    String     @unique
+  activo    Boolean    @default(true)
+  registros Registro[]
+
+  @@map("tipo_modificacion")
+}
+
 model VersionMalla {
   id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   carreraId    String     @map("carrera_id") @db.Uuid
@@ -199,37 +219,49 @@ model Evidencia {
 }
 
 model Registro {
-  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sesionId          String            @map("sesion_id") @db.Uuid
-  carreraId         String            @map("carrera_id") @db.Uuid
-  nivelImpacto      NivelImpacto      @map("nivel_impacto")
-  asignaturaId      String?           @map("asignatura_id") @db.Uuid
-  versionMallaId    String?           @map("version_malla_id") @db.Uuid
-  recurso           String?
-  anio              Int               @default(0)
-  numero            Int               @default(0)
-  correlativo       String            @unique @default("")
-  estado            EstadoRegistro    @default(ABIERTO)
-  descripcion       String
-  fechaComprometida DateTime          @map("fecha_comprometida") @db.Date
-  fechaEfectiva     DateTime?         @map("fecha_efectiva") @db.Date
-  evidenciaCierreId String?           @map("evidencia_cierre_id") @db.Uuid
-  comentarioCierre  String?           @map("comentario_cierre")
-  motivoAnulacion   String?           @map("motivo_anulacion")
-  actualizadoPor    String            @map("actualizado_por") @db.Uuid
-  creadoEn          DateTime          @default(now()) @map("creado_en") @db.Timestamptz(3)
-  sesion            Sesion            @relation(fields: [sesionId], references: [id])
-  carrera           Carrera           @relation(fields: [carreraId], references: [id])
-  asignatura        Asignatura?       @relation(fields: [asignaturaId], references: [id])
-  versionMalla      VersionMalla?     @relation(fields: [versionMallaId], references: [id])
-  evidenciaCierre   Evidencia?        @relation("EvidenciaCierre", fields: [evidenciaCierreId], references: [id])
-  actualizador      Usuario           @relation(fields: [actualizadoPor], references: [id])
-  historialEstados  HistorialEstado[]
-  historialCambios  HistorialCambio[]
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sesionId           String?           @map("sesion_id") @db.Uuid
+  carreraId          String            @map("carrera_id") @db.Uuid
+  nivelImpacto       NivelImpacto      @default(ASIGNATURA) @map("nivel_impacto")
+  asignaturaId       String?           @map("asignatura_id") @db.Uuid
+  versionMallaId     String?           @map("version_malla_id") @db.Uuid
+  recurso            String?
+  procedenciaId      String?           @map("procedencia_id") @db.Uuid
+  tipoModificacionId String?           @map("tipo_modificacion_id") @db.Uuid
+  anio               Int               @default(0)
+  numero             Int               @default(0)
+  correlativo        String            @unique @default("")
+  estado             EstadoRegistro    @default(ABIERTO)
+  // TEXT a propósito: el histórico puede tener textos de hasta 2000 caracteres. El límite de
+  // 1000 para los ajustes nuevos se valida en el DTO y en el formulario.
+  retroalimentacion  String
+  resumenAjuste      String?           @map("resumen_ajuste") @db.VarChar(300)
+  incorporacion      Boolean?
+  fechaSolicitud     DateTime          @map("fecha_solicitud") @db.Date
+  fechaAplicacion    DateTime?         @map("fecha_aplicacion") @db.Date
+  fechaComprometida  DateTime?         @map("fecha_comprometida") @db.Date
+  evidenciaCierreId  String?           @map("evidencia_cierre_id") @db.Uuid
+  comentarioCierre   String?           @map("comentario_cierre")
+  motivoAnulacion    String?           @map("motivo_anulacion")
+  actualizadoPor     String            @map("actualizado_por") @db.Uuid
+  creadoEn           DateTime          @default(now()) @map("creado_en") @db.Timestamptz(3)
+  sesion             Sesion?           @relation(fields: [sesionId], references: [id], onDelete: Restrict)
+  carrera            Carrera           @relation(fields: [carreraId], references: [id])
+  asignatura         Asignatura?       @relation(fields: [asignaturaId], references: [id])
+  versionMalla       VersionMalla?     @relation(fields: [versionMallaId], references: [id])
+  procedencia        ProcedenciaInformacion? @relation(fields: [procedenciaId], references: [id])
+  tipoModificacion   TipoModificacion? @relation(fields: [tipoModificacionId], references: [id])
+  evidenciaCierre    Evidencia?        @relation("EvidenciaCierre", fields: [evidenciaCierreId], references: [id])
+  actualizador       Usuario           @relation(fields: [actualizadoPor], references: [id])
+  historialEstados   HistorialEstado[]
+  historialCambios   HistorialCambio[]
 
   @@unique([anio, numero])
   @@index([sesionId])
   @@index([carreraId])
+  @@index([procedenciaId])
+  @@index([tipoModificacionId])
+  @@index([fechaSolicitud])
   @@map("registro")
 }
 

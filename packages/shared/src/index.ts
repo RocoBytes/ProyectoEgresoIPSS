@@ -16,7 +16,7 @@ export type {
   UsuarioActual,
 } from './acceso.js';
 export type { RespuestaCatalogos, RespuestaObjetosCarrera } from './catalogos.js';
-export type { DatosSesionNueva, EvidenciaResumen, NivelImpacto, RegistroCreado, RegistroNuevo, RespuestaSesionCreada } from './sesiones.js';
+export type { AjusteCreado, EvidenciaResumen, NivelImpacto, NuevoAjuste, RespuestaAjusteCreado } from './sesiones.js';
 export type {
   DetalleRegistro,
   EdicionRegistro,
@@ -28,6 +28,7 @@ export type {
   RespuestaCambioEstado,
   RespuestaEdicion,
   RespuestaListadoRegistros,
+  SesionDelRegistro,
 } from './registros.js';
-export type { ConteoPorEstado, IndicadoresPanel, PanelAnio, PanelCanal, PanelGrupo, PanelMes, PanelNivel, PanelSesion, RespuestaPanel } from './reportes.js';
+export type { ConteoPorEstado, IndicadoresPanel, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, RespuestaPanel } from './reportes.js';
 export type { DatosMallaNueva, RespuestaMallas, VersionMallaListada } from './mallas.js';

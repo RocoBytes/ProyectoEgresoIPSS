@@ -37,13 +37,13 @@ class ControladorPruebas {
 
   @Post('editar-cerrado/:id')
   async editarCerrado(@Param('id', ParseUUIDPipe) id: string, @Query('via') via?: string): Promise<void> {
-    if (via === 'sql') await this.prisma.$executeRaw`UPDATE registro SET descripcion = 'cambio' WHERE id = ${id}::uuid`;
-    else await this.prisma.registro.update({ where: { id }, data: { descripcion: 'cambio' } });
+    if (via === 'sql') await this.prisma.$executeRaw`UPDATE registro SET retroalimentacion = 'cambio' WHERE id = ${id}::uuid`;
+    else await this.prisma.registro.update({ where: { id }, data: { retroalimentacion: 'cambio' } });
   }
 
   @Post('actualizar-inexistente')
   async actualizarInexistente(): Promise<void> {
-    await this.prisma.registro.update({ where: { id: randomUUID() }, data: { descripcion: 'x' } });
+    await this.prisma.registro.update({ where: { id: randomUUID() }, data: { retroalimentacion: 'x' } });
   }
 
   @Post('canal-duplicado')
@@ -57,7 +57,7 @@ class ControladorPruebas {
     @Param('usuarioId', ParseUUIDPipe) usuarioId: string,
   ): Promise<void> {
     await this.prisma.registro.create({
-      data: { sesionId, carreraId: randomUUID(), nivelImpacto: 'RECURSO', descripcion: 'd', fechaComprometida: new Date('2026-12-01'), actualizadoPor: usuarioId },
+      data: { sesionId, carreraId: randomUUID(), nivelImpacto: 'RECURSO', retroalimentacion: 'd', fechaSolicitud: new Date('2026-12-01'), fechaComprometida: new Date('2026-12-01'), actualizadoPor: usuarioId },
     });
   }
 
@@ -106,8 +106,8 @@ async function crearFixtures(): Promise<Fixtures> {
     );
     const nuevoRegistro = (): Promise<string> =>
       insertar(
-        `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por)
-         VALUES ($1, $2, 'PERFIL_INGRESO', 'descripcion', '2026-12-01', $3) RETURNING id`,
+        `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+         VALUES ($1, $2, 'PERFIL_INGRESO', 'descripcion de prueba', '2026-11-01', '2026-12-01', $3) RETURNING id`,
         [sesionId, carreraId, usuarioId],
       );
     const registroAbiertoId = await nuevoRegistro();
@@ -118,7 +118,7 @@ async function crearFixtures(): Promise<Fixtures> {
       ['a'.repeat(64), `ruta-${sufijo}`, usuarioId],
     );
     await cliente.query(
-      `UPDATE registro SET estado = 'CERRADO', fecha_efectiva = '2026-12-02', evidencia_cierre_id = $1 WHERE id = $2`,
+      `UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-12-02', evidencia_cierre_id = $1 WHERE id = $2`,
       [evidenciaId, registroCerradoId],
     );
     return { registroAbiertoId, registroCerradoId, sesionId, usuarioId, nombreCanal };

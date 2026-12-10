@@ -2,22 +2,24 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { RespuestaPanel } from '@ipss/shared';
+import { obtenerCatalogos } from '../catalogos/api';
 import { Aviso } from '../comun/Aviso';
 import { Icono, type NombreIcono } from '../comun/Icono';
-import { etiquetaNivel } from '../comun/niveles';
 import { plural } from '../comun/plural';
 import { Boton } from '../comun/ui/Boton';
 import { Campo, Selector } from '../comun/ui/Campo';
 import { cn } from '../comun/ui/cn';
-import { Tarjeta } from '../comun/ui/Marcas';
-import { obtenerCatalogos } from '../sesiones/api';
+import { Pill, Tarjeta } from '../comun/ui/Marcas';
 import { obtenerPanel } from './api';
 import { Anillo } from './Anillo';
 import { BarrasClicables, type FilaBarra } from './BarrasClicables';
 import { COLORES, ESTADOS_PANEL, MESES, partesTexto, porcentaje, textoAjustes, ultimoMes } from './calculos';
 import { Chispa } from './Chispa';
+import { GraficoAnios } from './GraficoAnios';
 import { GraficoEstados } from './GraficoEstados';
-import { GraficoMeses } from './GraficoMeses';
+
+const NOMBRE_ESTADO = { ABIERTO: 'Abierto', CERRADO: 'Cerrado', ANULADO: 'Anulado' } as const;
+const TONO_ESTADO = { ABIERTO: 'azul', CERRADO: 'ok', ANULADO: 'neutro' } as const;
 
 function Leyenda() {
   return (
@@ -101,24 +103,25 @@ interface PropsContenido {
   datos: RespuestaPanel;
   sector: string;
   carrera: string;
+  procedencia: string;
   nombreSector: string;
   nombreCarrera: string;
   alCambiarAnio: (anio: number) => void;
 }
 
-function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCambiarAnio }: PropsContenido) {
+function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCarrera, alCambiarAnio }: PropsContenido) {
   const navegar = useNavigate();
   const { indicadores: ind, anio, hoy } = datos;
   const total = ind.total;
   const donde = carrera !== '' ? nombreCarrera : sector !== '' ? `el sector ${nombreSector}` : 'todos los sectores';
   const sinDatos = `Sin ajustes en ${String(anio)} para ${donde}.`;
-  const hasta = ultimoMes(anio, hoy);
 
   // Del panel al listado viajan el año y los filtros del panel, más la dimensión en la que se hizo clic (que manda sobre la misma clave).
   const alListado = (extra: Record<string, string> = {}) => {
     const p = new URLSearchParams({ anio: String(anio) });
     if (sector !== '') p.set('sector', sector);
     if (carrera !== '') p.set('carrera', carrera);
+    if (procedencia !== '') p.set('procedencia', procedencia);
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     void navegar(`/registros?${p.toString()}`);
   };
@@ -130,17 +133,17 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
   const diferencia = ind.totalAnioAnterior === null ? 0 : total - ind.totalAnioAnterior;
   const alDia = ind.abiertos - ind.vencidos;
 
-  const filasCanal: FilaBarra[] = datos.porCanal.map((c) => ({
-    clave: c.id,
-    nombre: c.nombre,
-    total: c.total,
-    detalle: `${c.nombre}: ${textoAjustes(c.total)}, ${String(porcentaje(c.total, total))} % de ${String(anio)}. Clic para verlos en el listado.`,
+  const filasProcedencia: FilaBarra[] = datos.porProcedencia.map((p) => ({
+    clave: p.id === '' ? 'sin-procedencia' : p.id,
+    nombre: p.nombre,
+    total: p.total,
+    detalle: `${p.nombre}: ${textoAjustes(p.total)}, ${String(porcentaje(p.total, total))} % de ${String(anio)}.${p.id === '' ? '' : ' Clic para verlos en el listado.'}`,
   }));
-  const filasNivel: FilaBarra[] = datos.porNivel.map((n) => ({
-    clave: n.nivel,
-    nombre: etiquetaNivel(n.nivel),
-    total: n.total,
-    detalle: `${etiquetaNivel(n.nivel)}: ${textoAjustes(n.total)}, ${String(porcentaje(n.total, total))} % de ${String(anio)}. Clic para verlos en el listado.`,
+  const filasTipo: FilaBarra[] = datos.porTipoModificacion.map((t) => ({
+    clave: t.id === '' ? 'sin-tipo' : t.id,
+    nombre: t.nombre,
+    total: t.total,
+    detalle: `${t.nombre}: ${textoAjustes(t.total)}, ${String(porcentaje(t.total, total))} % de ${String(anio)}.${t.id === '' ? '' : ' Clic para verlos en el listado.'}`,
   }));
   const filasGrupo: FilaBarra[] = datos.porGrupo.map((g) => ({
     clave: g.id,
@@ -157,7 +160,9 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
     <>
       {total === 0 && (
         <Aviso tipo="info" titulo={`Sin ajustes en ${String(anio)} para ${donde}`}>
-          {sector !== '' || carrera !== '' ? 'Los gráficos quedan en cero. Cambia el año o quita un filtro.' : 'Los gráficos quedan en cero. Elige otro año.'}
+          {sector !== '' || carrera !== '' || procedencia !== ''
+            ? 'Los gráficos quedan en cero. Cambia el año o quita un filtro.'
+            : 'Los gráficos quedan en cero. Elige otro año.'}
         </Aviso>
       )}
 
@@ -219,10 +224,10 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
         <Tarjeta>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-navy">Ajustes por mes</h2>
+            <h2 className="text-base font-bold text-navy">Ajustes por año</h2>
             <Leyenda />
           </div>
-          <GraficoMeses anio={anio} porMes={datos.porMes} ultimoMes={hasta} donde={donde} />
+          <GraficoAnios porAnio={datos.porAnio} anio={anio} donde={donde} />
         </Tarjeta>
         <Tarjeta>
           <h2 className="mb-3 text-base font-bold text-navy">Estados de ajustes</h2>
@@ -260,7 +265,7 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
           </div>
         </Tarjeta>
         <Tarjeta>
-          <h2 className="mb-3 text-base font-bold text-navy">Ajustes por año</h2>
+          <h2 className="mb-3 text-base font-bold text-navy">Histórico por año</h2>
           <ul className="grid gap-2.5">
             {datos.aniosDisponibles.map((a) => {
               const serie = serieAnio(a);
@@ -270,7 +275,7 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
                   <button
                     type="button"
                     aria-pressed={a === anio}
-                    title={`${String(a)}: ${textoAjustes(t)} para ${donde}. La línea muestra los ajustes por mes de la sesión.`}
+                    title={`${String(a)}: ${textoAjustes(t)} para ${donde}. La línea muestra los ajustes por mes de la solicitud.`}
                     onClick={() => {
                       alCambiarAnio(a);
                     }}
@@ -296,22 +301,22 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
 
       <div className="grid grid-cols-3 items-start gap-4 max-[1100px]:grid-cols-1">
         <Tarjeta>
-          <h2 className="mb-3 text-base font-bold text-navy">Ajustes por canal de origen</h2>
+          <h2 className="mb-3 text-base font-bold text-navy">Ajustes por procedencia de la información</h2>
           <BarrasClicables
-            filas={filasCanal}
+            filas={filasProcedencia}
             vacio={sinDatos}
             alElegir={(id) => {
-              alListado({ canal: id });
+              if (id !== 'sin-procedencia') alListado({ procedencia: id });
             }}
           />
         </Tarjeta>
         <Tarjeta>
-          <h2 className="mb-3 text-base font-bold text-navy">Ajustes por nivel de impacto</h2>
+          <h2 className="mb-3 text-base font-bold text-navy">Ajustes por tipo de modificación</h2>
           <BarrasClicables
-            filas={filasNivel}
+            filas={filasTipo}
             vacio={sinDatos}
-            alElegir={(nivel) => {
-              alListado({ nivel });
+            alElegir={(id) => {
+              if (id !== 'sin-tipo') alListado({ tipo: id });
             }}
           />
         </Tarjeta>
@@ -332,7 +337,7 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
 
       <Tarjeta>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-navy">Últimas sesiones de retroalimentación</h2>
+          <h2 className="text-base font-bold text-navy">Últimos ajustes</h2>
           <Boton
             variante="enlace"
             onClick={() => {
@@ -342,28 +347,31 @@ function Contenido({ datos, sector, carrera, nombreSector, nombreCarrera, alCamb
             Ver estos ajustes en el listado
           </Boton>
         </div>
-        {datos.ultimasSesiones.length === 0 ? (
-          <p className="text-texto-2">{`Sin sesiones en ${String(anio)} para ${donde}.`}</p>
+        {datos.ultimosAjustes.length === 0 ? (
+          <p className="text-texto-2">{`Sin ajustes en ${String(anio)} para ${donde}.`}</p>
         ) : (
           <ul className="grid gap-2">
-            {datos.ultimasSesiones.map((s) => (
-              <li key={s.id}>
+            {datos.ultimosAjustes.map((a) => (
+              <li key={a.id}>
                 <button
                   type="button"
                   onClick={() => {
-                    void navegar(`/registros/${s.primerRegistroId}`);
+                    void navegar(`/registros/${a.id}`);
                   }}
                   className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-s border border-borde px-3 py-2 text-left hover:bg-superficie-2"
                 >
                   <span className="grid w-10 justify-items-center text-xs text-texto-2">
-                    <b className="text-lg leading-tight text-navy">{s.fecha.slice(8, 10)}</b>
-                    <span>{MESES[Number(s.fecha.slice(5, 7)) - 1]}</span>
+                    <b className="text-lg leading-tight text-navy">{a.fecha.slice(8, 10)}</b>
+                    <span>{MESES[Number(a.fecha.slice(5, 7)) - 1]}</span>
                   </span>
                   <span className="grid text-[13px]">
-                    <b>{s.instancia}</b>
-                    <span className="text-texto-2">{`${s.canal} · registrada por ${s.creadoPor}`}</span>
+                    <b>{a.carrera}</b>
+                    <span className="text-texto-2">
+                      {a.asignatura ?? '—'}
+                      {a.procedencia !== null ? ` · ${a.procedencia}` : ''}
+                    </span>
                   </span>
-                  <span className="text-xs text-texto-2">{textoAjustes(s.ajustes)}</span>
+                  <Pill tono={TONO_ESTADO[a.estado]}>{NOMBRE_ESTADO[a.estado]}</Pill>
                 </button>
               </li>
             ))}
@@ -379,6 +387,7 @@ interface DatosPanel {
   datos: RespuestaPanel;
   sector: string;
   carrera: string;
+  procedencia: string;
 }
 
 export function PaginaPanel() {
@@ -386,14 +395,16 @@ export function PaginaPanel() {
   const catalogos = useQuery({ queryKey: ['catalogos'], queryFn: obtenerCatalogos });
   const anioUrl = parametros.get('anio') ?? '';
   const carrera = parametros.get('carrera') ?? '';
+  const procedencia = parametros.get('procedencia') ?? '';
   // Una carrera fija su sector: si la URL trae solo la carrera, el sector sale del catálogo.
   const sector = parametros.get('sector') ?? catalogos.data?.carreras.find((c) => c.id === carrera)?.sectorId ?? '';
   const consulta = useQuery({
-    queryKey: ['reportes', 'panel', anioUrl, sector, carrera],
+    queryKey: ['reportes', 'panel', anioUrl, sector, carrera, procedencia],
     queryFn: async (): Promise<DatosPanel> => ({
-      datos: await obtenerPanel({ anio: anioUrl, sectorId: sector, carreraId: carrera }),
+      datos: await obtenerPanel({ anio: anioUrl, sectorId: sector, carreraId: carrera, procedenciaId: procedencia }),
       sector,
       carrera,
+      procedencia,
     }),
     placeholderData: keepPreviousData,
   });
@@ -409,6 +420,7 @@ export function PaginaPanel() {
 
   const sectores = catalogos.data?.sectores ?? [];
   const carreras = catalogos.data?.carreras ?? [];
+  const procedencias = catalogos.data?.procedencias ?? [];
   const nombreDe = (lista: Array<{ id: string; nombre: string }>, id: string) => lista.find((x) => x.id === id)?.nombre ?? '';
   const mostrado = consulta.data;
   const datos = mostrado?.datos;
@@ -421,6 +433,7 @@ export function PaginaPanel() {
   const chips: Array<{ clave: string; texto: string; quitar: Record<string, string> }> = [
     ...(sector !== '' ? [{ clave: 'sector', texto: nombreDe(sectores, sector), quitar: { sector: '', carrera: '' } }] : []),
     ...(carrera !== '' ? [{ clave: 'carrera', texto: nombreDe(carreras, carrera), quitar: { carrera: '' } }] : []),
+    ...(procedencia !== '' ? [{ clave: 'procedencia', texto: nombreDe(procedencias, procedencia), quitar: { procedencia: '' } }] : []),
   ];
 
   return (
@@ -429,7 +442,7 @@ export function PaginaPanel() {
         <h1 id="titulo-pagina" className="text-2xl font-bold text-navy">
           Panel
         </h1>
-        <p className="text-texto-2">Ajustes curriculares registrados a partir de la retroalimentación, según la fecha de cada sesión.</p>
+        <p className="text-texto-2">Ajustes curriculares registrados a partir de la retroalimentación, según la fecha de solicitud.</p>
       </div>
       {mostrado === undefined && !consulta.isError && (
         <p role="status" className="text-texto-2">
@@ -438,7 +451,7 @@ export function PaginaPanel() {
       )}
       {(mostrado !== undefined || consulta.isError) && (
         <Tarjeta aria-label="Filtros del panel">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1.4fr)_auto] items-end gap-x-4 gap-y-3 max-[1100px]:grid-cols-2">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] items-end gap-x-4 gap-y-3 max-[1100px]:grid-cols-2">
             <div className="grid content-start gap-1.5">
               <span id="p-anio-etq" className="text-[13px] font-semibold text-navy">
                 Año
@@ -497,6 +510,22 @@ export function PaginaPanel() {
                   ))}
               </Selector>
             </Campo>
+            <Campo id="p-procedencia" etiqueta="Procedencia de la información">
+              <Selector
+                id="p-procedencia"
+                value={procedencia}
+                onChange={(e) => {
+                  cambiar({ procedencia: e.target.value });
+                }}
+              >
+                <option value="">Todas</option>
+                {procedencias.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </Selector>
+            </Campo>
             <p aria-live="polite" className="pb-2.5 text-[13px] whitespace-nowrap text-texto-2">
               {datos !== undefined && !cargando && (
                 <>
@@ -525,7 +554,7 @@ export function PaginaPanel() {
               <Boton
                 variante="enlace"
                 onClick={() => {
-                  cambiar({ sector: '', carrera: '' });
+                  cambiar({ sector: '', carrera: '', procedencia: '' });
                 }}
               >
                 Quitar filtros
@@ -555,6 +584,7 @@ export function PaginaPanel() {
             datos={mostrado.datos}
             sector={mostrado.sector}
             carrera={mostrado.carrera}
+            procedencia={mostrado.procedencia}
             nombreSector={nombreDe(sectores, mostrado.sector)}
             nombreCarrera={nombreDe(carreras, mostrado.carrera)}
             alCambiarAnio={(a) => {

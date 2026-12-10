@@ -18,7 +18,15 @@ const catalogos = {
     { id: 'c1', nombre: 'Informática', sectorId: 's1' },
     { id: 'c3', nombre: 'Enfermería', sectorId: 's2' },
   ],
-  canales: [{ id: 'k1', nombre: 'Comité sectorial' }],
+  canales: [],
+  procedencias: [
+    { id: 'p1', nombre: 'Comité sectorial' },
+    { id: 'p2', nombre: 'Mesa de empresas' },
+  ],
+  tiposModificacion: [
+    { id: 't1', nombre: 'Actualización de contenidos' },
+    { id: 't2', nombre: 'Reordenamiento en la malla' },
+  ],
 };
 
 /** Cifras del prototipo para 2026 con hoy = 26-11-2026: 14 ajustes, 9 abiertos (2 vencidos), 4 cerrados de 13 vigentes. */
@@ -56,20 +64,28 @@ const panel2026: RespuestaPanel = {
     { anio: 2026, total: 14, meses: [0, 0, 3, 0, 4, 0, 0, 0, 4, 0, 3, 0] },
     { anio: 2025, total: 5, meses: [0, 1, 0, 2, 0, 0, 1, 0, 0, 1, 0, 0] },
   ],
-  porCanal: [
-    { id: 'k1', nombre: 'Comité sectorial', total: 8 },
-    { id: 'k2', nombre: 'Mesa de empresas', total: 6 },
+  porProcedencia: [
+    { id: 'p1', nombre: 'Comité sectorial', total: 8 },
+    { id: 'p2', nombre: 'Mesa de empresas', total: 6 },
   ],
-  porNivel: [
-    { nivel: 'ASIGNATURA', total: 9 },
-    { nivel: 'MALLA', total: 5 },
+  porTipoModificacion: [
+    { id: 't1', nombre: 'Actualización de contenidos', total: 9 },
+    { id: 't2', nombre: 'Reordenamiento en la malla', total: 5 },
   ],
   porGrupo: [
     { tipo: 'SECTOR', id: 's1', nombre: 'Tecnologías', cerrados: 2, abiertos: 6, anulados: 0, total: 8 },
     { tipo: 'SECTOR', id: 's2', nombre: 'Salud', cerrados: 2, abiertos: 3, anulados: 1, total: 6 },
   ],
-  ultimasSesiones: [
-    { id: 'se1', fecha: '2026-11-12', instancia: 'Comité de noviembre', canal: 'Comité sectorial', creadoPor: 'Carla Fuentes', ajustes: 3, primerRegistroId: 'r9' },
+  ultimosAjustes: [
+    {
+      id: 'r9',
+      correlativo: 'R-2026-009',
+      fecha: '2026-11-12',
+      carrera: 'Informática',
+      asignatura: 'Programación',
+      procedencia: 'Comité sectorial',
+      estado: 'ABIERTO',
+    },
   ],
 };
 
@@ -82,10 +98,10 @@ const vacio: RespuestaPanel = {
   ...panel2026,
   indicadores: { ...panel2026.indicadores, total: 0, abiertos: 0, vencidos: 0, cerrados: 0, anulados: 0, vigentes: 0, enPlazo: 0, carrerasConAjustes: 0 },
   porMes: panel2026.porMes.map((m) => ({ mes: m.mes, cerrados: 0, abiertos: 0, anulados: 0, total: 0 })),
-  porCanal: [],
-  porNivel: [],
+  porProcedencia: [],
+  porTipoModificacion: [],
   porGrupo: [],
-  ultimasSesiones: [],
+  ultimosAjustes: [],
 };
 
 const rutas = [
@@ -138,29 +154,38 @@ describe('PaginaPanel', () => {
     expect(total.textContent).not.toContain('respecto de');
   });
 
-  it('marca como futuros los meses que aún no llegan', async () => {
+  it('la tabla accesible del gráfico de años lista los totales por año', async () => {
     preparar('/', { '': panel2026 });
-    const tabla = await screen.findByRole('table', { name: 'Ajustes por mes de la sesión en 2026 para todos los sectores' });
-    expect(within(tabla).getByRole('rowheader', { name: 'Dic (aún no llega)' })).toBeTruthy();
-    expect(within(tabla).getByRole('rowheader', { name: 'Nov' })).toBeTruthy();
+    const tabla = await screen.findByRole('table', { name: 'Ajustes por año para todos los sectores' });
+    expect(within(tabla).getByRole('rowheader', { name: '2026' })).toBeTruthy();
+    expect(within(tabla).getByRole('rowheader', { name: '2025' })).toBeTruthy();
+    expect(within(tabla).getByRole('cell', { name: '14' })).toBeTruthy();
+    expect(within(tabla).getByRole('cell', { name: '5' })).toBeTruthy();
   });
 
-  it('un clic en el canal abre el listado con el año y el canal', async () => {
+  it('un clic en la procedencia abre el listado con el año y la procedencia', async () => {
     const { destino } = preparar('/', { '': panel2026 });
     fireEvent.click(await screen.findByRole('button', { name: /^Comité sectorial/ }));
-    expect(destino()).toBe('/registros?anio=2026&canal=k1');
+    expect(destino()).toBe('/registros?anio=2026&procedencia=p1');
   });
 
   it('los clics del panel llevan el sector y la carrera activos', async () => {
     const { destino } = preparar('/?sector=s1&carrera=c1', { '?sectorId=s1&carreraId=c1': panelSector });
     fireEvent.click(await screen.findByRole('button', { name: /Mesa de empresas/ }));
-    expect(destino()).toBe('/registros?anio=2026&sector=s1&carrera=c1&canal=k2');
+    expect(destino()).toBe('/registros?anio=2026&sector=s1&carrera=c1&procedencia=p2');
   });
 
-  it('un clic en el nivel filtra por el valor del enum', async () => {
+  it('un clic en el tipo de modificación filtra por su id', async () => {
     const { destino } = preparar('/', { '': panel2026 });
-    fireEvent.click(await screen.findByRole('button', { name: /Malla/ }));
-    expect(destino()).toBe('/registros?anio=2026&nivel=MALLA');
+    fireEvent.click(await screen.findByRole('button', { name: /Reordenamiento en la malla/ }));
+    expect(destino()).toBe('/registros?anio=2026&tipo=t2');
+  });
+
+  it('el filtro de procedencia agrega su parámetro a la URL y a la consulta', async () => {
+    const { destino } = preparar('/', { '': panel2026, '?procedenciaId=p1': panel2026 });
+    await screen.findByRole('option', { name: 'Comité sectorial' });
+    fireEvent.change(screen.getByLabelText('Procedencia de la información'), { target: { value: 'p1' } });
+    await waitFor(() => expect(destino()).toBe('/?procedencia=p1'));
   });
 
   it('un clic en la leyenda de la dona filtra por estado', async () => {
@@ -186,10 +211,11 @@ describe('PaginaPanel', () => {
     expect(await screen.findByRole('heading', { name: 'Ajustes por sector' })).toBeTruthy();
     await screen.findByRole('option', { name: 'Tecnologías' });
     fireEvent.change(screen.getByLabelText('Sector'), { target: { value: 's1' } });
-    expect(await screen.findByRole('heading', { name: 'Ajustes por carrera' })).toBeTruthy();
+    const tarjeta = (await screen.findByRole('heading', { name: 'Ajustes por carrera' })).closest('section');
+    expect(tarjeta).not.toBeNull();
     expect(destino()).toBe('/?sector=s1');
     expect(screen.getByRole('option', { name: 'Todas las del sector' })).toBeTruthy();
-    expect(await screen.findByRole('button', { name: /Informática/ })).toBeTruthy();
+    expect(within(tarjeta as HTMLElement).getByRole('button', { name: /^Informática/ })).toBeTruthy();
   });
 
   it('elegir una carrera fija su sector, y quitar el sector quita también la carrera', async () => {
@@ -235,7 +261,6 @@ describe('PaginaPanel', () => {
     expect(screen.getByText('Aún no hay cierres')).toBeTruthy();
     expect(screen.getByText('No quedan ajustes abiertos')).toBeTruthy();
     expect(screen.getAllByText('Sin ajustes en 2026 para el sector Tecnologías.').length).toBeGreaterThan(0);
-    expect(screen.getByText('Sin sesiones en 2026 para el sector Tecnologías.')).toBeTruthy();
   });
 
   it('sin filtros el aviso vacío sugiere elegir otro año', async () => {
@@ -244,10 +269,10 @@ describe('PaginaPanel', () => {
     expect(screen.getByText('Los gráficos quedan en cero. Elige otro año.')).toBeTruthy();
   });
 
-  it('una sesión reciente abre su primer registro y el enlace lleva al listado del año', async () => {
+  it('un ajuste reciente muestra su asignatura y procedencia, y abre su detalle', async () => {
     const { destino } = preparar('/', { '': panel2026 });
-    expect(await screen.findByText('Comité sectorial · registrada por Carla Fuentes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Comité de noviembre/ }));
+    expect(await screen.findByText('Programación · Comité sectorial')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Programación/ }));
     await waitFor(() => expect(destino()).toBe('/registros/r9'));
   });
 
@@ -305,7 +330,8 @@ describe('PaginaPanel', () => {
     expect(await screen.findByRole('heading', { name: 'Ajustes por carrera' })).toBeTruthy();
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
     expect(document.querySelector('[inert]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Informática/ }));
+    const tarjeta = screen.getByRole('heading', { name: 'Ajustes por carrera' }).closest('section') as HTMLElement;
+    fireEvent.click(within(tarjeta).getByRole('button', { name: /^Informática/ }));
     expect(destino()).toBe('/registros?anio=2026&sector=s1&carrera=c1');
   });
 

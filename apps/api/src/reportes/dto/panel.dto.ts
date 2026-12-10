@@ -13,4 +13,7 @@ export class PanelDto {
 
   @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'La carrera no es válida.' })
   carreraId?: string;
+
+  @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'La procedencia no es válida.' })
+  procedenciaId?: string;
 }

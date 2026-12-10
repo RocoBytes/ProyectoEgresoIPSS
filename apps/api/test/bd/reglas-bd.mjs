@@ -37,8 +37,8 @@ const debeFallar = async (sql, params = []) => {
 const c = await api.connect();
 await c.query('BEGIN');
 const ses = (await c.query(`INSERT INTO sesion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-11-05', 'Comité TI', '{}', $2) RETURNING id`, [canal, u1])).rows[0].id;
-const r1 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar asignatura A', '2026-12-01', $3) RETURNING id, correlativo, estado`, [ses, carrera, u1])).rows[0];
-const r2 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por, anio, numero, correlativo, estado, creado_en) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar malla B', '2027-03-01', $3, 1999, 7, 'X-FALSO', 'CERRADO', '2020-01-01') RETURNING id, correlativo, estado, creado_en`, [ses, carrera, u1])).rows[0];
+const r1 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar asignatura A', '2026-11-01', '2026-12-01', $3) RETURNING id, correlativo, estado`, [ses, carrera, u1])).rows[0];
+const r2 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por, anio, numero, correlativo, estado, creado_en) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar malla B', '2026-11-01', '2027-03-01', $3, 1999, 7, 'X-FALSO', 'CERRADO', '2020-01-01') RETURNING id, correlativo, estado, creado_en`, [ses, carrera, u1])).rows[0];
 await c.query('COMMIT'); c.release();
 const anio = new Intl.DateTimeFormat('en', { timeZone: 'America/Santiago', year: 'numeric' }).format(new Date());
 paso('T1 correlativos consecutivos', r1.correlativo === `R-${anio}-001` && r2.correlativo === `R-${anio}-002`, `${r1.correlativo}, ${r2.correlativo}`);
@@ -71,17 +71,17 @@ for (const [nombre, sql] of [
 // --- T3: cierre
 let err = await debeFallar(`UPDATE registro SET estado = 'CERRADO', actualizado_por = $2 WHERE id = $1`, [r1.id, u2]);
 paso('T3 cerrar sin fecha ni evidencia', !!err && err.startsWith('23514'), err);
-err = await debeFallar(`UPDATE registro SET estado = 'CERRADO', fecha_efectiva = '2026-11-20', actualizado_por = $2 WHERE id = $1`, [r1.id, u2]);
+err = await debeFallar(`UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-11-20', actualizado_por = $2 WHERE id = $1`, [r1.id, u2]);
 paso('T3 cerrar con fecha y sin evidencia', !!err && err.startsWith('23514'), err);
 const ev = (await api.query(`INSERT INTO evidencia (sesion_id, nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ($1, 'malla.pdf', 'application/pdf', 1000, repeat('a', 64), 'x/y', $2) RETURNING id`, [ses, u1])).rows[0].id;
-await api.query(`UPDATE registro SET estado = 'CERRADO', fecha_efectiva = '2026-11-20', evidencia_cierre_id = $2, actualizado_por = $3 WHERE id = $1`, [r1.id, ev, u2]);
+await api.query(`UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-11-20', evidencia_cierre_id = $2, actualizado_por = $3 WHERE id = $1`, [r1.id, ev, u2]);
 const hist = (await api.query(`SELECT estado_anterior, estado_nuevo, usuario FROM historial_estado WHERE registro_id = $1 ORDER BY id`, [r1.id])).rows;
 paso('T3 cierre válido deja historial', hist.length === 2 && hist[1].estado_nuevo === 'CERRADO' && hist[1].usuario === u2, JSON.stringify(hist[1]));
 
 // --- T4: un registro cerrado no se toca
-err = await debeFallar(`UPDATE registro SET descripcion = 'cambiada', actualizado_por = $2 WHERE id = $1`, [r1.id, u3]);
+err = await debeFallar(`UPDATE registro SET retroalimentacion = 'cambiada', actualizado_por = $2 WHERE id = $1`, [r1.id, u3]);
 paso('T4 editar un registro cerrado', !!err && err.startsWith('23514'), err);
-err = await debeFallar(`UPDATE registro SET estado = 'ANULADO', motivo_anulacion = 'x', fecha_efectiva = NULL, actualizado_por = $2 WHERE id = $1`, [r1.id, u3]);
+err = await debeFallar(`UPDATE registro SET estado = 'ANULADO', motivo_anulacion = 'x', fecha_aplicacion = NULL, actualizado_por = $2 WHERE id = $1`, [r1.id, u3]);
 paso('T4 anular un registro cerrado', !!err && err.startsWith('23514'), err);
 
 // --- T5: anulación
@@ -105,7 +105,7 @@ await Promise.all(Array.from({ length: 200 }, async (_, i) => {
   const cl = await api.connect();
   try {
     await cl.query('BEGIN');
-    await cl.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', $3, '2027-01-15', $4)`, [ses, carrera, 'Registro concurrente ' + i, u3]);
+    await cl.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', $3, '2026-11-01', '2027-01-15', $4)`, [ses, carrera, 'Registro concurrente ' + i, u3]);
     if (i % 10 === 3) { await cl.query('ROLLBACK'); } else { await cl.query('COMMIT'); confirmadas++; }
   } finally { cl.release(); }
 }));

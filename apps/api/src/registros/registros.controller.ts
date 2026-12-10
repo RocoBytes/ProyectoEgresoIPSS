@@ -54,7 +54,7 @@ export class RegistrosController {
     return this.registros.editar(usuario, id, cuerpo);
   }
 
-  // multipart/form-data: `datos` trae el JSON ({ fechaEfectiva, comentario? }) y `evidencia` el archivo.
+  // multipart/form-data: `datos` trae el JSON ({ fechaAplicacion, comentario? }) y `evidencia` el archivo.
   @Roles('DIRECTOR_SECTORIAL', 'DIRECTOR_CARRERA')
   @UseInterceptors(SubidaEvidenciaCierreInterceptor)
   @Post(':id/cierre')

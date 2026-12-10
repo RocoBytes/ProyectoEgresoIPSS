@@ -42,8 +42,11 @@ function Contenido({ r }: { r: DetalleRegistro }) {
   const abierto = r.estado === 'ABIERTO';
   const historial = [...r.historial].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   const sello =
-    r.estado === 'CERRADO' ? `Cerrado · ${r.fechaEfectiva !== null ? fechaTexto(r.fechaEfectiva) : ''}` : r.estado === 'ANULADO' ? 'Anulado' : 'Abierto';
-  const { evidencias } = r.sesion;
+    r.estado === 'CERRADO'
+      ? `Cerrado · ${r.fechaAplicacion !== null ? fechaTexto(r.fechaAplicacion) : ''}`
+      : r.estado === 'ANULADO'
+        ? 'Anulado'
+        : 'Abierto';
   return (
     <section aria-labelledby="titulo-pagina" className="grid gap-4">
       <nav aria-label="Ruta de navegación" className="text-[13px] text-texto-2">
@@ -96,13 +99,20 @@ function Contenido({ r }: { r: DetalleRegistro }) {
       <div className="grid grid-cols-2 items-start gap-4 max-[900px]:grid-cols-1">
         <div className="grid gap-4">
           <Tarjeta>
-            <h2 className="mb-3 text-base font-bold text-navy">Datos del registro</h2>
+            <h2 className="mb-3 text-base font-bold text-navy">Datos del ajuste</h2>
             <dl>
               <Dato t="Sector">{r.sector.nombre}</Dato>
               <Dato t="Carrera">{r.carrera.nombre}</Dato>
+              <Dato t="Asignatura">{r.objeto}</Dato>
               <Dato t="Nivel de impacto">{etiquetaNivel(r.nivelImpacto)}</Dato>
-              <Dato t="Objeto afectado">{r.recurso !== null ? `${r.objeto} · ${r.recurso}` : r.objeto}</Dato>
-              <Dato t="Descripción">{r.descripcion}</Dato>
+              <Dato t="Procedencia de la información">{r.procedencia ?? '—'}</Dato>
+              <Dato t="Tipo de modificación">{r.tipoModificacion ?? '—'}</Dato>
+              <Dato t="¿Se incorpora?">{r.incorporacion === null ? 'Sin definir' : r.incorporacion ? 'Sí' : 'No'}</Dato>
+              <Dato t="Retroalimentación">{r.retroalimentacion}</Dato>
+              {r.resumenAjuste !== null && <Dato t="Resumen del ajuste">{r.resumenAjuste}</Dato>}
+              <Dato t="Fecha de solicitud">{fechaTexto(r.fechaSolicitud)}</Dato>
+              <Dato t="Fecha de aplicación">{r.fechaAplicacion !== null ? fechaTexto(r.fechaAplicacion) : 'Pendiente'}</Dato>
+              {r.fechaComprometida !== null && <Dato t="Fecha comprometida (histórico)">{fechaTexto(r.fechaComprometida)}</Dato>}
               {r.estado === 'CERRADO' && r.evidenciaCierre !== null && (
                 <Dato t="Evidencia de cierre">
                   <ul>
@@ -115,32 +125,34 @@ function Contenido({ r }: { r: DetalleRegistro }) {
               {r.estado === 'ANULADO' && <Dato t="Motivo de anulación">{r.motivoAnulacion}</Dato>}
             </dl>
           </Tarjeta>
-          <Tarjeta>
-            <h2 className="mb-3 text-base font-bold text-navy">Sesión de origen</h2>
-            <dl>
-              <Dato t="Instancia">{r.sesion.instancia}</Dato>
-              <Dato t="Canal">{r.sesion.canal}</Dato>
-              <Dato t="Fecha">{fechaTexto(r.sesion.fecha)}</Dato>
-              <Dato t="Participantes">
-                {r.sesion.participantes.map((p) => (
-                  <span key={p} className="block">
-                    {p}
-                  </span>
-                ))}
-              </Dato>
-              <Dato t="Evidencia de origen">
-                <ul className="grid gap-1.5">
-                  {evidencias.acta !== null && <FilaDescarga e={evidencias.acta} />}
-                  {evidencias.fotos.map((f) => (
-                    <FilaDescarga key={f.id} e={f} />
+          {r.sesion !== null && (
+            <Tarjeta>
+              <h2 className="mb-3 text-base font-bold text-navy">Sesión de origen</h2>
+              <dl>
+                <Dato t="Instancia">{r.sesion.instancia}</Dato>
+                <Dato t="Canal">{r.sesion.canal}</Dato>
+                <Dato t="Fecha">{fechaTexto(r.sesion.fecha)}</Dato>
+                <Dato t="Participantes">
+                  {r.sesion.participantes.map((p) => (
+                    <span key={p} className="block">
+                      {p}
+                    </span>
                   ))}
-                </ul>
-                {evidencias.acta !== null && (
-                  <span className="font-mono text-xs text-texto-2">SHA-256 del acta {evidencias.acta.sha256.slice(0, 24)}…</span>
-                )}
-              </Dato>
-            </dl>
-          </Tarjeta>
+                </Dato>
+                <Dato t="Evidencia de origen">
+                  <ul className="grid gap-1.5">
+                    {r.sesion.evidencias.acta !== null && <FilaDescarga e={r.sesion.evidencias.acta} />}
+                    {r.sesion.evidencias.fotos.map((f) => (
+                      <FilaDescarga key={f.id} e={f} />
+                    ))}
+                  </ul>
+                  {r.sesion.evidencias.acta !== null && (
+                    <span className="font-mono text-xs text-texto-2">SHA-256 del acta {r.sesion.evidencias.acta.sha256.slice(0, 24)}…</span>
+                  )}
+                </Dato>
+              </dl>
+            </Tarjeta>
+          )}
         </div>
         <div className="grid gap-4">
           <Tarjeta>
@@ -157,15 +169,16 @@ function Contenido({ r }: { r: DetalleRegistro }) {
               ))}
             </ol>
           </Tarjeta>
-          <Tarjeta>
-            <h2 className="mb-3 text-base font-bold text-navy">Otros registros de la sesión</h2>
-            {r.otrosRegistros.length === 0 ? (
-              <p className="text-texto-2">Esta sesión tiene un solo registro.</p>
-            ) : (
+          {r.otrosRegistros.length > 0 && (
+            <Tarjeta>
+              <h2 className="mb-3 text-base font-bold text-navy">Otros registros de la sesión</h2>
               <ul className="grid gap-2">
                 {r.otrosRegistros.map((o) => (
                   <li key={o.id}>
-                    <Link to={`/registros/${o.id}`} className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-s border border-borde px-3 py-2 hover:bg-superficie-2">
+                    <Link
+                      to={`/registros/${o.id}`}
+                      className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-s border border-borde px-3 py-2 hover:bg-superficie-2"
+                    >
                       <Folio>{o.correlativo}</Folio>
                       <span className="grid text-[13px]">
                         <b>{o.carrera}</b>
@@ -177,8 +190,8 @@ function Contenido({ r }: { r: DetalleRegistro }) {
                   </li>
                 ))}
               </ul>
-            )}
-          </Tarjeta>
+            </Tarjeta>
+          )}
         </div>
       </div>
       <DialogoEditar registro={r} abierto={dialogo === 'editar'} alCerrar={cerrarDialogo} />

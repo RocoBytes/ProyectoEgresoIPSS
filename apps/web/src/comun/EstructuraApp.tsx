@@ -16,7 +16,7 @@ function elementosDe(usuario: UsuarioActual): Elemento[] {
   return [
     { ruta: '/', etiqueta: 'Panel', icono: 'panel' },
     // Aseguramiento de la Calidad solo consulta: no ve el atajo para crear.
-    ...(usuario.puedeCrear ? [{ ruta: '/sesiones/nueva', etiqueta: 'Nueva sesión', icono: 'nueva' } as const] : []),
+    ...(usuario.puedeCrear ? [{ ruta: '/ajustes/nuevo', etiqueta: 'Nuevo ajuste', icono: 'nueva' } as const] : []),
     { ruta: '/registros', etiqueta: 'Registros', icono: 'registros' },
     { ruta: '/mallas', etiqueta: 'Mallas', icono: 'mallas' },
   ];

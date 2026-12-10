@@ -6,6 +6,22 @@ import { type Escenario, cookiesDeUsuario, crearEscenario, llamar, sumarDias } f
 
 const DESC = 'Descripción de prueba con más de veinte caracteres';
 
+interface OpcionesRegistro {
+  sesion?: string | null;
+  carrera: string;
+  nivel: string;
+  asignatura?: string | null;
+  malla?: string | null;
+  recurso?: string | null;
+  retro: string;
+  fechaSolicitud: string;
+  comprometida?: string | null;
+  procedencia?: string | null;
+  tipo?: string | null;
+  incorporacion?: boolean | null;
+  resumen?: string | null;
+}
+
 describe('registros: listado, años, detalle y edición', () => {
   let ap: AppDePruebas;
   let e: Escenario;
@@ -20,8 +36,14 @@ describe('registros: listado, años, detalle y edición', () => {
 
   const sesion = (fecha: string, instancia: string) =>
     conMigrador(async (c) => (await c.query<{ id: string }>("INSERT INTO sesion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, $2, $3, ARRAY['Ana','Luis'], $4) RETURNING id", [e.canal, fecha, instancia, e.sectorial.id])).rows[0]?.id ?? '');
-  const reg = (s: string, carrera: string, nivel: string, asig: string | null, malla: string | null, recurso: string | null, descripcion: string, comprometida: string) =>
-    conMigrador(async (c) => (await c.query<{ id: string }>('INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, descripcion, fecha_comprometida, actualizado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id', [s, carrera, nivel, asig, malla, recurso, descripcion, comprometida, e.sectorial.id])).rows[0]?.id ?? '');
+  const reg = (o: OpcionesRegistro) =>
+    conMigrador(async (c) => (await c.query<{ id: string }>(
+      `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion,
+                             fecha_solicitud, fecha_comprometida, procedencia_id, tipo_modificacion_id, incorporacion, resumen_ajuste, actualizado_por)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+      [o.sesion ?? null, o.carrera, o.nivel, o.asignatura ?? null, o.malla ?? null, o.recurso ?? null, o.retro,
+        o.fechaSolicitud, o.comprometida ?? null, o.procedencia ?? null, o.tipo ?? null, o.incorporacion ?? null, o.resumen ?? null, e.sectorial.id],
+    )).rows[0]?.id ?? '');
   const listar = async (q: string, cookies = cCal) => (await llamar<RespuestaListadoRegistros>(ap.url, 'GET', `/api/registros?${q}`, { cookies })).cuerpo;
   const idsDe = (r: RespuestaListadoRegistros) => r.filas.map((f) => f.id);
 
@@ -33,36 +55,40 @@ describe('registros: listado, años, detalle y edición', () => {
     unico = `Zq${randomUUID().slice(0, 6)}`;
     sesionId = await sesion('2025-03-10', `Comité ${unico}`);
     sesion2 = await sesion('2026-05-20', 'Consejo de empresas');
-    ids['vencido'] = await reg(sesionId, e.carreraA, 'ASIGNATURA', e.asignaturaA, null, null, DESC, sumarDias(hoy, -1));
-    ids['hoy'] = await reg(sesionId, e.carreraA, 'RECURSO', e.asignaturaA, null, `Guía ${unico}`, DESC, hoy);
-    ids['malla'] = await reg(sesion2, e.carreraA, 'MALLA', null, e.mallaA, null, `Detalle 100% literal_`, sumarDias(hoy, 10));
-    ids['literal'] = await reg(sesion2, e.carreraA2, 'PERFIL_INGRESO', null, null, null, 'Ruta C:\\datos\\x con guion_bajo literal', sumarDias(hoy, 10));
-    ids['otra'] = await reg(sesion2, e.carreraB, 'PERFIL_EGRESO', null, null, null, DESC, sumarDias(hoy, 10));
-    ids['cerrado'] = await reg(sesion2, e.carreraA, 'MODULO', e.moduloA, null, null, DESC, sumarDias(hoy, -20));
+    ids['vencido'] = await reg({ sesion: sesionId, carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `${DESC} ${unico}`, fechaSolicitud: '2025-03-10', comprometida: sumarDias(hoy, -1), procedencia: e.procedencia });
+    ids['hoy'] = await reg({ sesion: sesionId, carrera: e.carreraA, nivel: 'RECURSO', asignatura: e.asignaturaA, recurso: `Guía ${unico}`, retro: DESC, fechaSolicitud: '2025-03-10', comprometida: hoy, procedencia: e.procedencia });
+    ids['malla'] = await reg({ sesion: sesion2, carrera: e.carreraA, nivel: 'MALLA', malla: e.mallaA, retro: 'Detalle 100% literal_', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['literal'] = await reg({ sesion: sesion2, carrera: e.carreraA2, nivel: 'PERFIL_INGRESO', retro: 'Ruta C:\\datos\\x con guion_bajo literal', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['otra'] = await reg({ sesion: sesion2, carrera: e.carreraB, nivel: 'PERFIL_EGRESO', retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['cerrado'] = await reg({ sesion: sesion2, carrera: e.carreraA, nivel: 'MODULO', asignatura: e.moduloA, retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, -20) });
+    // Un ajuste nuevo: sin sesión, sin fecha comprometida, con procedencia y tipo.
+    ids['sinSesion'] = await reg({ carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `Ajuste sin sesión ${unico}`, fechaSolicitud: hoy, procedencia: e.procedencia, tipo: e.tipoModificacion, incorporacion: true, resumen: 'Resumen del ajuste nuevo' });
     await conMigrador(async (c) => {
       const ev = (await c.query<{ id: string }>("INSERT INTO evidencia (nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ('c.pdf','application/pdf',1,$1,$2,$3) RETURNING id", ['0'.repeat(64), randomUUID(), e.sectorial.id])).rows[0]?.id;
-      await c.query("UPDATE registro SET estado='CERRADO', fecha_efectiva=$2, evidencia_cierre_id=$3 WHERE id=$1", [ids['cerrado'], hoy, ev]);
+      await c.query("UPDATE registro SET estado='CERRADO', fecha_aplicacion=$2, evidencia_cierre_id=$3 WHERE id=$1", [ids['cerrado'], hoy, ev]);
     });
   });
   afterAll(() => ap.app.close());
 
   const filtroCarrera = () => `carreraId=${e.carreraA}`;
 
-  it('filtra por carrera, sector, asignatura, canal, nivel y año de la sesión', async () => {
-    expect((await listar(filtroCarrera())).total).toBe(4);
+  it('filtra por carrera, sector, asignatura, procedencia, tipo y año de la fecha de solicitud', async () => {
+    expect((await listar(filtroCarrera())).total).toBe(5);
     expect(idsDe(await listar(`sectorId=${e.sectorB}`))).toEqual([ids['otra']]);
-    expect(idsDe(await listar(`${filtroCarrera()}&asignaturaId=${e.asignaturaA}`)).sort()).toEqual([ids['vencido'], ids['hoy']].sort());
-    expect((await listar(`canalId=${e.canal}`)).total).toBe(6);
-    expect(idsDe(await listar(`${filtroCarrera()}&nivel=MALLA`))).toEqual([ids['malla']]);
-    expect((await listar(`canalId=${e.canal}&anio=2025`)).total).toBe(2);
+    expect(idsDe(await listar(`${filtroCarrera()}&asignaturaId=${e.asignaturaA}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinSesion']].sort());
+    expect(idsDe(await listar(`procedenciaId=${e.procedencia}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinSesion']].sort());
+    expect(idsDe(await listar(`tipoModificacionId=${e.tipoModificacion}`))).toEqual([ids['sinSesion']]);
+    expect((await listar(`${filtroCarrera()}&anio=2025`)).total).toBe(2);
+    expect(idsDe(await listar(`${filtroCarrera()}&anio=2026`)).sort()).toEqual([ids['malla'], ids['cerrado'], ids['sinSesion']].sort());
   });
 
-  it('estado: VENCIDO es abierto con fecha anterior a hoy; comprometida = hoy no vence; ABIERTO incluye vencidos', async () => {
+  it('estado: VENCIDO es abierto con fecha comprometida anterior a hoy; ABIERTO incluye vencidos y sin fecha', async () => {
     expect(idsDe(await listar(`${filtroCarrera()}&estado=VENCIDO`))).toEqual([ids['vencido']]);
     const abiertos = await listar(`${filtroCarrera()}&estado=ABIERTO`);
-    expect(idsDe(abiertos).sort()).toEqual([ids['vencido'], ids['hoy'], ids['malla']].sort());
+    expect(idsDe(abiertos).sort()).toEqual([ids['vencido'], ids['hoy'], ids['malla'], ids['sinSesion']].sort());
     expect(abiertos.filas.find((f) => f.id === ids['hoy'])?.vencido).toBe(false);
     expect(abiertos.filas.find((f) => f.id === ids['vencido'])?.vencido).toBe(true);
+    expect(abiertos.filas.find((f) => f.id === ids['sinSesion'])?.vencido).toBe(false);
     expect(idsDe(await listar(`${filtroCarrera()}&estado=CERRADO`))).toEqual([ids['cerrado']]);
     expect((await listar(`${filtroCarrera()}&estado=ANULADO`)).total).toBe(0);
     // El reloj manda: un día después, el que vencía hoy ya está vencido.
@@ -73,13 +99,19 @@ describe('registros: listado, años, detalle y edición', () => {
     ap.reloj.avanzar(-24 * 3_600_000);
   });
 
+  it('el filtro por nivel de impacto ya no existe: llega como campo no permitido', async () => {
+    const r = await llamar(ap.url, 'GET', `/api/registros?nivel=MALLA`, { cookies: cCal });
+    expect(r.estado).toBe(400);
+    expect(r.cuerpo).toMatchObject({ errores: [{ campo: 'nivel', mensaje: 'Campo no permitido' }] });
+  });
+
   it('búsqueda sin distinguir mayúsculas en cada campo y con % y _ literales', async () => {
     const q = (t: string) => listar(`${filtroCarrera()}&q=${encodeURIComponent(t)}`).then(idsDe);
-    expect(await q(unico.toLowerCase())).toEqual(expect.arrayContaining([ids['vencido'], ids['hoy']])); // instancia y recurso
+    expect(await q(unico.toLowerCase())).toEqual(expect.arrayContaining([ids['vencido'], ids['hoy'], ids['sinSesion']])); // retroalimentación y recurso
     expect(await q('bases de datos')).toEqual(expect.arrayContaining([ids['vencido']])); // asignatura
-    expect(await q('carrera a')).toHaveLength(4); // carrera
-    expect(await q('R-')).toHaveLength(4); // correlativo
-    expect(await q('DESCRIPCIÓN DE PRUEBA')).toContain(ids['vencido']); // descripción
+    expect(await q('carrera a')).toHaveLength(5); // carrera
+    expect(await q('R-')).toHaveLength(5); // correlativo
+    expect(await q('DESCRIPCIÓN DE PRUEBA')).toContain(ids['vencido']); // retroalimentación
     expect(await q('100% literal_')).toEqual([ids['malla']]);
     expect(await q('%')).toEqual([ids['malla']]); // un % suelto no es comodín
     expect(await q('_')).toEqual([ids['malla']]);
@@ -90,14 +122,14 @@ describe('registros: listado, años, detalle y edición', () => {
     expect(idsDe(await listar(`carreraId=${e.carreraA2}&q=${encodeURIComponent('guion%bajo')}`))).toEqual([]);
   });
 
-  it('pagina de 10 en 10, de la sesión más reciente a la más antigua', async () => {
-    await conMigrador((c) => c.query("INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por) SELECT $1, $2, 'PERFIL_INGRESO', 'Registro masivo de prueba', '2027-01-01', $3 FROM generate_series(1, 12)", [sesion2, e.carreraA2, e.sectorial.id]));
+  it('pagina de 10 en 10, de la fecha de solicitud más reciente a la más antigua', async () => {
+    await conMigrador((c) => c.query("INSERT INTO registro (carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, actualizado_por) SELECT $1, 'PERFIL_INGRESO', 'Registro masivo de prueba', '2026-06-15', $2 FROM generate_series(1, 12)", [e.carreraA2, e.sectorial.id]));
     const p1 = await listar(`carreraId=${e.carreraA2}`);
     expect(p1).toMatchObject({ total: 13, pagina: 1, porPagina: 10 });
     expect(p1.filas).toHaveLength(10);
     const p2 = await listar(`carreraId=${e.carreraA2}&pagina=2`);
     expect(p2.filas).toHaveLength(3);
-    const orden = (await listar(`canalId=${e.canal}`)).filas.map((f) => f.sesion.fecha);
+    const orden = (await listar(`carreraId=${e.carreraA2}`)).filas.map((f) => f.fechaSolicitud);
     expect(orden).toEqual([...orden].sort().reverse());
     expect((await llamar(ap.url, 'GET', '/api/registros?pagina=0', { cookies: cCal })).estado).toBe(400);
   });
@@ -107,20 +139,20 @@ describe('registros: listado, años, detalle y edición', () => {
     expect(r.estado).toBe(400);
   });
 
-  it('años de las sesiones con registros, de mayor a menor', async () => {
+  it('años de las fechas de solicitud con registros, de mayor a menor', async () => {
     const r = await llamar<number[]>(ap.url, 'GET', '/api/registros/anios', { cookies: cCal });
     expect(r.cuerpo).toEqual(expect.arrayContaining([2026, 2025]));
     expect(r.cuerpo).toEqual([...r.cuerpo].sort((a, b) => b - a));
   });
 
   it('con 1.000 registros, un listado filtrado y con búsqueda responde en menos de 1 s', async () => {
-    const s = await sesion('2026-06-01', 'Carga');
     // La carga se inserta con el trigger del correlativo apagado y numeración propia: el trigger
     // actual da el mismo R-AAAA-999 a partir del registro 1.000 del año (lpad recorta a 3 cifras).
+    const anioFicticio = 10_000 + Math.floor(Math.random() * 900_000);
     await conMigrador(async (c) => {
       await c.query('ALTER TABLE registro DISABLE TRIGGER registro_correlativo');
       try {
-        await c.query("INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, descripcion, fecha_comprometida, actualizado_por, anio, numero, correlativo) SELECT $1, $2, 'ASIGNATURA', $3, 'Registro de carga número ' || g, '2027-02-01', $4, $5::int, g, 'R-' || $5::text || '-' || g FROM generate_series(1, 1000) g", [s, e.carreraA, e.asignaturaA2, e.sectorial.id, 10_000 + Math.floor(Math.random() * 900_000)]);
+        await c.query("INSERT INTO registro (carrera_id, nivel_impacto, asignatura_id, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por, anio, numero, correlativo) SELECT $1, 'ASIGNATURA', $2, 'Registro de carga número ' || g, '2026-06-01', '2027-02-01', $3, $4::int, g, 'R-' || $4::text || '-' || g FROM generate_series(1, 1000) g", [e.carreraA, e.asignaturaA2, e.sectorial.id, anioFicticio]);
       } finally {
         await c.query('ALTER TABLE registro ENABLE TRIGGER registro_correlativo');
       }
@@ -134,20 +166,32 @@ describe('registros: listado, años, detalle y edición', () => {
 
   describe('detalle', () => {
     it('trae sesión, otros registros, permisos y el historial con la edición', async () => {
-      expect((await llamar(ap.url, 'PATCH', `/api/registros/${ids['hoy']}`, { cookies: cSec, json: { descripcion: 'Nueva descripción con más de veinte letras' } })).estado).toBe(200);
+      expect((await llamar(ap.url, 'PATCH', `/api/registros/${ids['hoy']}`, { cookies: cSec, json: { retroalimentacion: 'Nueva descripción con más de veinte letras' } })).estado).toBe(200);
       const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['hoy']}`, { cookies: cSec });
       expect(r.estado).toBe(200);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- los asimétricos de Jest devuelven any
-      expect(r.cuerpo).toMatchObject({ estado: 'ABIERTO', vencido: false, objeto: expect.stringMatching(/ · Guía /), fechaEfectiva: null, permisos: { puedeModificar: true }, sesion: { fecha: '2025-03-10', participantes: ['Ana', 'Luis'], creadoPor: e.sectorial.nombre } });
-      expect(r.cuerpo.sesion.evidencias).toEqual({ acta: null, fotos: [] });
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- los asimétricos de Jest devuelven any
+      expect(r.cuerpo).toMatchObject({ estado: 'ABIERTO', vencido: false, objeto: expect.stringMatching(/ · Guía /), fechaAplicacion: null, procedencia: expect.stringContaining('Procedencia') as string, permisos: { puedeModificar: true }, sesion: { fecha: '2025-03-10', participantes: ['Ana', 'Luis'], creadoPor: e.sectorial.nombre } });
+      expect(r.cuerpo.sesion?.evidencias).toEqual({ acta: null, fotos: [] });
       expect(r.cuerpo.otrosRegistros.map((o) => o.id)).toEqual([ids['vencido']]);
       expect(r.cuerpo.historial.map((h) => h.tipo)).toEqual(['EDICION', 'CREACION']);
-      expect(r.cuerpo.historial[0]?.cambios).toEqual({ descripcion: { antes: DESC, despues: 'Nueva descripción con más de veinte letras' } });
+      expect(r.cuerpo.historial[0]?.cambios).toEqual({ retroalimentacion: { antes: DESC, despues: 'Nueva descripción con más de veinte letras' } });
     });
 
-    it('registro cerrado: fecha efectiva y evidencia de cierre, historial con CIERRE y sin edición falsa', async () => {
+    it('un ajuste nuevo no tiene sesión ni otros registros, y sí procedencia, tipo, resumen e incorporación', async () => {
+      const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['sinSesion']}`, { cookies: cSec });
+      expect(r.estado).toBe(200);
+      expect(r.cuerpo).toMatchObject({
+        sesion: null, otrosRegistros: [], fechaComprometida: null, fechaAplicacion: null,
+        resumenAjuste: 'Resumen del ajuste nuevo', incorporacion: true,
+        procedencia: expect.stringContaining('Procedencia') as string,
+        tipoModificacion: expect.stringContaining('Tipo') as string,
+      });
+      expect(r.cuerpo.historial.map((h) => h.tipo)).toEqual(['CREACION']);
+    });
+
+    it('registro cerrado: fecha de aplicación y evidencia de cierre, historial con CIERRE y sin edición falsa', async () => {
       const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['cerrado']}`, { cookies: cSec });
-      expect(r.cuerpo).toMatchObject({ estado: 'CERRADO', fechaEfectiva: hoy, evidenciaCierre: { nombreOriginal: 'c.pdf' }, vencido: false });
+      expect(r.cuerpo).toMatchObject({ estado: 'CERRADO', fechaAplicacion: hoy, evidenciaCierre: { nombreOriginal: 'c.pdf' }, vencido: false });
       expect(r.cuerpo.historial.map((h) => h.tipo)).toEqual(['CIERRE', 'CREACION']);
       expect(r.cuerpo.permisos).toEqual({ puedeModificar: false });
     });
@@ -171,28 +215,30 @@ describe('registros: listado, años, detalle y edición', () => {
   describe('PATCH', () => {
     const editar = (id: string, json: unknown, c = cSec) => llamar<{ sinCambios?: boolean; errores?: Array<{ campo: string; mensaje: string }>; message?: string }>(ap.url, 'PATCH', `/api/registros/${id}`, { cookies: c, json });
 
-    it('sin cambios no escribe; con cambios actualiza la fecha', async () => {
-      expect((await editar(ids['malla'] ?? '', { descripcion: 'Detalle 100% literal_', fechaComprometida: sumarDias(hoy, 10) })).cuerpo).toEqual({ sinCambios: true });
+    it('sin cambios no escribe; con cambios actualiza y deja historial', async () => {
+      expect((await editar(ids['malla'] ?? '', { retroalimentacion: 'Detalle 100% literal_' })).cuerpo).toEqual({ sinCambios: true });
       expect((await editar(ids['malla'] ?? '', {})).cuerpo).toEqual({ sinCambios: true });
-      expect((await editar(ids['malla'] ?? '', { fechaComprometida: sumarDias(hoy, 40) })).cuerpo).toEqual({ sinCambios: false });
+      expect((await editar(ids['malla'] ?? '', { resumenAjuste: 'Un resumen nuevo de prueba' })).cuerpo).toEqual({ sinCambios: false });
+      expect((await editar(ids['malla'] ?? '', { incorporacion: true })).cuerpo).toEqual({ sinCambios: false });
       const d = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['malla']}`, { cookies: cSec });
-      expect(d.cuerpo.fechaComprometida).toBe(sumarDias(hoy, 40));
-      expect(d.cuerpo.historial[0]?.cambios).toEqual({ fechaComprometida: { antes: sumarDias(hoy, 10), despues: sumarDias(hoy, 40) } });
+      expect(d.cuerpo.resumenAjuste).toBe('Un resumen nuevo de prueba');
+      expect(d.cuerpo.incorporacion).toBe(true);
+      expect(d.cuerpo.historial).toContainEqual({ tipo: 'EDICION', fecha: expect.any(String) as string, usuario: e.sectorial.nombre, cambios: { resumenAjuste: { antes: null, despues: 'Un resumen nuevo de prueba' } } });
     });
 
-    it('400 con los mensajes del prototipo', async () => {
-      expect((await editar(ids['malla'] ?? '', { descripcion: 'corta' })).cuerpo.errores).toEqual([{ campo: 'descripcion', mensaje: 'La descripción necesita al menos 20 caracteres.' }]);
-      expect((await editar(ids['malla'] ?? '', { fechaComprometida: 'mañana' })).cuerpo.errores).toEqual([{ campo: 'fechaComprometida', mensaje: 'Indica la fecha comprometida.' }]);
-      expect((await editar(ids['malla'] ?? '', { fechaComprometida: '2020-01-01' })).cuerpo.errores).toEqual([{ campo: 'fechaComprometida', mensaje: 'No puede ser anterior a la sesión.' }]);
+    it('400 con los mensajes del formulario', async () => {
+      expect((await editar(ids['malla'] ?? '', { retroalimentacion: 'corta' })).cuerpo.errores).toEqual([{ campo: 'retroalimentacion', mensaje: 'La retroalimentación necesita al menos 20 caracteres.' }]);
+      expect((await editar(ids['malla'] ?? '', { resumenAjuste: 'x'.repeat(301) })).cuerpo.errores).toEqual([{ campo: 'resumenAjuste', mensaje: 'El resumen del ajuste admite hasta 300 caracteres.' }]);
+      expect((await editar(ids['malla'] ?? '', { incorporacion: 'sí' })).cuerpo.errores).toEqual([{ campo: 'incorporacion', mensaje: 'Indica si la modificación se incorpora o no.' }]);
     });
 
     it('403 fuera de alcance, 403 calidad, 404 inexistente, 409 cerrado', async () => {
-      const fuera = await editar(ids['otra'] ?? '', { descripcion: 'Otra descripción suficientemente larga' }, cCar);
+      const fuera = await editar(ids['otra'] ?? '', { retroalimentacion: 'Otra descripción suficientemente larga' }, cCar);
       expect(fuera.estado).toBe(403);
       expect(fuera.cuerpo.message).toMatch(/está fuera de tu alcance/);
-      expect((await editar(ids['hoy'] ?? '', { descripcion: 'Otra descripción suficientemente larga' }, cCal)).estado).toBe(403);
+      expect((await editar(ids['hoy'] ?? '', { retroalimentacion: 'Otra descripción suficientemente larga' }, cCal)).estado).toBe(403);
       expect((await editar(randomUUID(), {})).estado).toBe(404);
-      const cerrado = await editar(ids['cerrado'] ?? '', { descripcion: 'Otra descripción suficientemente larga' });
+      const cerrado = await editar(ids['cerrado'] ?? '', { retroalimentacion: 'Otra descripción suficientemente larga' });
       expect(cerrado.estado).toBe(409);
       expect(cerrado.cuerpo.message).toMatch(/cerrado y no admite modificaciones/);
     });

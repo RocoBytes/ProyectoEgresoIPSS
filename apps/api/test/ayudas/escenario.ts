@@ -23,6 +23,10 @@ export interface Escenario {
   mallaB: string;
   canal: string;
   canalInactivo: string;
+  procedencia: string;
+  procedenciaInactiva: string;
+  tipoModificacion: string;
+  tipoModificacionInactivo: string;
   sectorial: UsuarioPrueba;
   directorCarrera: UsuarioPrueba;
   calidad: UsuarioPrueba;
@@ -67,6 +71,10 @@ export async function crearEscenario(): Promise<Escenario> {
       mallaB: await malla(carreraB, 2024),
       canal: await uno(c, 'INSERT INTO canal (nombre) VALUES ($1) RETURNING id', [`Canal ${s}`]),
       canalInactivo: await uno(c, 'INSERT INTO canal (nombre, activo) VALUES ($1, false) RETURNING id', [`Canal inactivo ${s}`]),
+      procedencia: await uno(c, 'INSERT INTO procedencia_informacion (nombre) VALUES ($1) RETURNING id', [`Procedencia ${s}`]),
+      procedenciaInactiva: await uno(c, 'INSERT INTO procedencia_informacion (nombre, activo) VALUES ($1, false) RETURNING id', [`Procedencia inactiva ${s}`]),
+      tipoModificacion: await uno(c, 'INSERT INTO tipo_modificacion (nombre) VALUES ($1) RETURNING id', [`Tipo ${s}`]),
+      tipoModificacionInactivo: await uno(c, 'INSERT INTO tipo_modificacion (nombre, activo) VALUES ($1, false) RETURNING id', [`Tipo inactivo ${s}`]),
       sectorial, directorCarrera, calidad,
     };
   });

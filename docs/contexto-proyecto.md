@@ -6,7 +6,9 @@ Documento de referencia para quien desarrolle, persona o agente. Reúne lo acord
 
 En el IPSS la retroalimentación sobre las carreras llega por varios canales (reuniones con docentes, comités sectoriales, consejos empresariales, titulados, correo) y hoy queda repartida en actas y planillas. La plataforma la reúne en un solo lugar.
 
-La unidad de ingreso es la sesión: una instancia de retroalimentación con su acta. De una sesión salen uno o más registros, uno por carrera afectada. Cada registro dice qué hay que ajustar, a qué nivel, y para cuándo se comprometió. El registro se cierra con evidencia del cambio hecho o se anula con un motivo. Un panel muestra los indicadores por año, sector y carrera.
+La unidad de ingreso es el ajuste: un registro sobre una asignatura de una carrera. Cada ajuste dice de dónde salió la información (procedencia), qué se modificó (tipo de modificación), la retroalimentación que lo motiva, un resumen opcional, si la modificación se incorpora y sus fechas de solicitud y de aplicación. El ajuste se cierra con evidencia del cambio hecho o se anula con un motivo. Un panel muestra los indicadores por año, sector y carrera.
+
+El modelo anterior, centrado en sesiones con acta y varios registros por sesión, se conserva solo para el histórico: los ajustes nuevos no crean sesión ni piden participantes ni acta.
 
 Queda fuera el seguimiento de tareas asignadas a personas y toda integración con otros sistemas del instituto (RNF-11).
 
@@ -34,7 +36,7 @@ Así se comporta el prototipo. El alcance por perfil sigue pendiente de confirma
 |---|---|---|---|
 | Consultar panel, listado y detalle | Todo | Todo | Todo |
 | Descargar evidencia | Sí | Sí | Sí |
-| Crear sesión y registros | Carreras de sus sectores | Sus carreras | No |
+| Crear ajustes | Carreras de sus sectores | Sus carreras | No |
 | Editar, cerrar y anular un registro | Carreras de sus sectores | Sus carreras | No |
 | Subir versión de malla | Carreras de sus sectores | Sus carreras | No |
 
@@ -44,16 +46,16 @@ Fuera de su alcance, un director ve el registro en modo consulta con el motivo a
 
 - RF-01 Inicio de sesión con correo institucional y contraseña.
 - RF-02 Sesión activa y funciones restringidas según el rol.
-- RF-03 Registro de la sesión: canal, fecha, nombre de la instancia y participantes.
-- RF-04 Evidencia de origen: acta en PDF y fotografías en JPG o PNG. Respalda todos los registros de la sesión.
-- RF-05 Uno o más registros por sesión, uno por carrera afectada: sector, carrera, nivel de impacto, objeto afectado, descripción y fecha comprometida.
+- RF-03 Registro del ajuste: carrera, asignatura, procedencia de la información, retroalimentación, incorporación, tipo de modificación, resumen y fechas de solicitud y de aplicación.
+- RF-04 Evidencia de cierre: documento en PDF, JPG o PNG. Respalda el ajuste cerrado. Los ajustes históricos conservan la evidencia de origen de su sesión.
+- RF-05 Un ajuste por asignatura y carrera, siempre sobre una asignatura del catálogo de la carrera.
 - RF-06 Versiones de malla por carrera, con año y fecha de vigencia.
 - RF-07 Indicadores del año: total, abiertos, cerrados y carreras con ajustes.
-- RF-08 Distribuciones por canal, sector, nivel de impacto y mes, y últimas sesiones.
-- RF-09 Listado con filtros combinables por año, sector, carrera, asignatura, canal, nivel de impacto y estado.
+- RF-08 Distribuciones por procedencia de la información, tipo de modificación, sector, carrera y año, y últimos ajustes.
+- RF-09 Listado con filtros combinables por año, sector, carrera, asignatura, procedencia, tipo de modificación y estado.
 - RF-10 Exportación a Excel de exactamente las filas del listado filtrado.
-- RF-11 Ficha del registro con sus datos, la evidencia de origen, el historial y los demás registros de la sesión.
-- RF-12 Cierre con fecha efectiva, evidencia y comentario opcional.
+- RF-11 Ficha del ajuste con sus datos, la evidencia de cierre, el historial y, si es histórico, los demás registros de su sesión.
+- RF-12 Cierre con fecha de aplicación, evidencia y comentario opcional.
 - RF-13 Anulación con motivo. No existe borrado físico.
 - RF-14 Tres estados con el mismo nombre en toda la aplicación: abierto, cerrado y anulado.
 
@@ -61,28 +63,32 @@ No funcionales que condicionan el código: menos de 2 segundos de carga y menos 
 
 ## Reglas de negocio, como las aplica el prototipo
 
-Sesión:
-- La fecha no puede ser posterior a hoy. La instancia tiene al menos 5 caracteres y hay al menos un participante.
-- El acta en PDF es obligatoria. Las fotografías son opcionales.
-- Tiene al menos un registro. No se admiten dos registros iguales en la misma sesión (misma carrera, nivel, objeto y recurso).
-
-Registro:
-- El objeto afectado depende del nivel: asignatura, módulo o versión de malla. En Recurso se elige la asignatura y se escribe el recurso, con al menos 3 caracteres. En Perfil de ingreso y Perfil de egreso no hay objeto.
-- La descripción tiene al menos 20 caracteres. La fecha comprometida no puede ser anterior a la sesión.
-- Nace abierto y con correlativo. Solo un registro abierto se edita, y solo en descripción y fecha comprometida; cada edición queda en el historial.
-- Cierre: fecha efectiva obligatoria, ni posterior a hoy ni anterior a la sesión; evidencia obligatoria en PDF, JPG o PNG; comentario opcional.
+Ajuste:
+- Carrera y asignatura son obligatorias; la asignatura sale del catálogo de esa carrera.
+- Procedencia de la información y tipo de modificación son obligatorios y salen de catálogos editables.
+- La retroalimentación tiene al menos 20 y como máximo 1000 caracteres. El resumen del ajuste es opcional y admite hasta 300 caracteres.
+- El límite de 1000 se valida en la API y en el formulario; la columna guarda TEXT porque el histórico podía tener hasta 2000 caracteres y no se recorta ningún texto existente.
+- La incorporación es Sí o No.
+- La fecha de solicitud no puede ser posterior a hoy. La fecha de aplicación es opcional; si viene, no puede ser posterior a hoy ni anterior a la solicitud.
+- Nace abierto y con correlativo. Todo ajuste nuevo es sobre una asignatura (`nivelImpacto = ASIGNATURA`) y no crea sesión.
+- Solo un ajuste abierto se edita, y solo su retroalimentación, su resumen y su incorporación; cada edición queda en el historial.
+- Cierre: fecha de aplicación obligatoria, ni posterior a hoy ni anterior a la solicitud; evidencia obligatoria en PDF, JPG o PNG; comentario opcional.
 - Anulación: motivo de al menos 10 caracteres.
 - Cerrado y anulado son finales. No hay reapertura.
-- Vencido es un registro abierto cuya fecha comprometida ya pasó. No es un estado.
+- Vencido es un ajuste abierto histórico cuya fecha comprometida ya pasó. No es un estado. Los ajustes nuevos no fijan fecha comprometida, así que no vencen.
+
+Los ajustes históricos conservan su nivel de impacto, su fecha comprometida, su evidencia de origen y su sesión; no se migran ni se borran.
 
 Archivos: 20 MB como máximo. HEIC se rechaza con un mensaje que pide convertir a JPG. La malla se sube en PDF, una por carrera y año.
 
 Acceso: el error de credenciales es genérico. Al tercer fallo se avisa que quedan dos intentos y al quinto la cuenta se bloquea 15 minutos con cuenta regresiva.
 
 Panel:
-- Filtros de año, sector y carrera. El año de un registro es el de la fecha de su sesión.
+- Filtros de año, sector, carrera y procedencia de la información. El año de un ajuste es el de su fecha de solicitud.
 - Total del año incluye anulados; «vigentes» los excluye.
-- Cierre con evidencia: cerrados sobre vigentes. Cierres en plazo: cerrados con fecha efectiva igual o anterior a la comprometida, sobre cerrados. Abiertos al día: abiertos sin vencer sobre abiertos.
+- Cierre con evidencia: cerrados sobre vigentes. Cierres en plazo y abiertos al día se calculan solo sobre los ajustes históricos que tienen fecha comprometida; los ajustes nuevos no aportan a esas dos métricas.
+- El gráfico principal muestra los ajustes por año, no por mes; el detalle por año queda en la tarjeta «Histórico por año».
+- Los desgloses por procedencia de la información, tipo de modificación, sector y carrera son clicables.
 - Con un sector elegido, el desglose por sector pasa a ser por carrera.
 - Un clic en un gráfico abre el listado con los filtros del panel más la dimensión elegida.
 
@@ -90,18 +96,20 @@ Listado: 10 filas por página, búsqueda por número, asignatura o texto, y el e
 
 ## Modelo de datos
 
-Trece tablas previstas. La validación ya probó seis con sus reglas: `sesion`, `evidencia`, `registro`, `historial_estado`, `historial_cambio` y `contador_correlativo`. El esquema del producto las amplía sin debilitar ninguna regla.
+Quince tablas previstas. La validación ya probó seis con sus reglas: `sesion`, `evidencia`, `registro`, `historial_estado`, `historial_cambio` y `contador_correlativo`. El esquema del producto las amplía sin debilitar ninguna regla.
 
 - `sector`: nombre. Son 4.
 - `carrera`: sector y nombre. Son 48.
 - `asignatura`: carrera, código y nombre.
-- `canal`: nombre y activo. Son 6.
+- `canal`: nombre y activo. Son 6. Queda para el histórico de sesiones.
+- `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales.
+- `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales.
 - `version_malla`: carrera, año, vigente desde, archivo y quién la subió. Única por carrera y año.
 - `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos y bloqueado hasta.
 - `refresh_token`: usuario, hash, expira en y revocado en.
-- `sesion`: canal, fecha, instancia, participantes, creada por y creada en.
+- `sesion`: canal, fecha, instancia, participantes, creada por y creada en. Solo la usan los registros históricos.
 - `evidencia`: sesión (solo en evidencia de origen), nombre original, tipo, tamaño, SHA-256, ruta, subida por y creada en.
-- `registro`: sesión, carrera, nivel de impacto, asignatura o versión de malla según el nivel, recurso, descripción, fecha comprometida, estado, fecha efectiva, evidencia de cierre, comentario de cierre, motivo de anulación, año, número, correlativo único y actualizado por.
+- `registro`: sesión (opcional; nula en los ajustes nuevos), carrera, asignatura, procedencia de la información, tipo de modificación, retroalimentación, resumen del ajuste, incorporación, fechas de solicitud y de aplicación, nivel de impacto, objeto afectado, recurso, fecha comprometida (legado), estado, evidencia de cierre, comentario de cierre, motivo de anulación, año, número, correlativo único y actualizado por.
 - `historial_estado`: registro, estado anterior, estado nuevo, usuario y fecha. Lo escribe un trigger.
 - `historial_cambio`: registro, usuario, cambios en JSONB y fecha. Lo escribe un trigger.
 - `contador_correlativo`: año y último número. Lo usa el trigger del correlativo.
@@ -111,8 +119,8 @@ Enumeraciones: `EstadoRegistro` (ABIERTO, CERRADO, ANULADO), `NivelImpacto` (REC
 Reglas que hace cumplir la base:
 - El correlativo R-AAAA-NNN lo asigna un trigger. Toma el año de ingreso en hora de Santiago y bloquea la fila contadora hasta el commit. Con 200 inserciones concurrentes no hubo duplicados ni saltos.
 - La API no puede fijar correlativo, estado inicial ni fecha de creación.
-- Cerrado exige fecha efectiva y evidencia. Anulado exige motivo.
-- Un registro cerrado o anulado no admite cambios. El correlativo, la sesión y la fecha de creación no cambian nunca.
+- Cerrado exige fecha de aplicación y evidencia. Anulado exige motivo.
+- Un registro cerrado o anulado no admite cambios. El correlativo, la sesión (cuando existe) y la fecha de creación no cambian nunca.
 - Cada cambio de estado y cada edición quedan en los historiales, que la API solo puede leer.
 
 ## Infraestructura
@@ -158,7 +166,7 @@ Mientras no se resuelvan, se construye con el supuesto indicado y se deja un ADR
 3. Registro fuera de alcance: 403 o 404. Supuesto: la lectura está permitida a todos; modificar devuelve 403.
 4. `usuario` en los historiales, como texto o como llave foránea. Supuesto: llave foránea, y los usuarios se desactivan en vez de borrarse.
 5. Módulos en el catálogo: el prototipo distingue asignaturas y módulos por carrera, y el modelo solo tiene `asignatura`. Supuesto: una columna `tipo` en `asignatura` con los valores ASIGNATURA y MODULO.
-6. Año del correlativo frente al año del panel: el correlativo usa el año de ingreso y el panel el de la sesión. Supuesto: se mantiene así.
-7. Término visible: «ajuste» en el panel y «registro» en el resto. Pendiente de que el cliente diga si cambia en toda la aplicación.
+6. Año del correlativo frente al año del panel: el correlativo usa el año de ingreso y el panel el de la fecha de solicitud. Supuesto: se mantiene así.
+7. Término visible: «ajuste» en el panel y en el alta, «registro» en el listado y el detalle. Pendiente de que el cliente diga si unifica el término en toda la aplicación.
 8. Filtro por asignatura en el listado: RF-09 lo pide y el prototipo lo resuelve con la búsqueda de texto. Supuesto: agregar el filtro.
 9. Quién sube las versiones de malla y si Aseguramiento de la Calidad exporta a Excel. Supuesto: los de la tabla de permisos, y sí exporta.

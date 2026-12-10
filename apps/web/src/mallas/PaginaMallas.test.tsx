@@ -25,6 +25,8 @@ const catalogos = {
     { id: 'c3', nombre: 'Enfermería', sectorId: 's2' },
   ],
   canales: [],
+  procedencias: [],
+  tiposModificacion: [],
 };
 
 const archivoMalla = (id: string, nombre: string) => ({ id, nombreOriginal: nombre, mime: 'application/pdf', tamano: 250_000, sha256: 'a'.repeat(64) });
@@ -141,7 +143,7 @@ describe('PaginaMallas', () => {
     expect(api.llamadas).not.toContain(SUBIDA);
   });
 
-  it('sube la versión, avisa y refresca las mallas y los objetos de Nueva sesión', async () => {
+  it('sube la versión, avisa y refresca las mallas y los objetos de Nuevo ajuste', async () => {
     let subida = false;
     const { api, cliente } = preparar(todas, {
       [LISTA_C1]: () => respuestaJson(200, subida ? { ...conVersiones, versiones: [{ ...conVersiones.versiones[0]!, id: 'v3', anio: 2025 }, ...conVersiones.versiones] } : conVersiones),

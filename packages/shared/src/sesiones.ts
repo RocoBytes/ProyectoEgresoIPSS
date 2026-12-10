@@ -1,42 +1,38 @@
 import type { ReferenciaNombrada } from './acceso.js';
+import type { EstadoRegistro } from './index.js';
 
 export type NivelImpacto = 'RECURSO' | 'ASIGNATURA' | 'MODULO' | 'MALLA' | 'PERFIL_INGRESO' | 'PERFIL_EGRESO';
 
-/** Un registro dentro del campo `datos` de POST /api/sesiones. Las fechas son AAAA-MM-DD. */
-export interface RegistroNuevo {
+/** Cuerpo de POST /api/ajustes. Las fechas son AAAA-MM-DD. */
+export interface NuevoAjuste {
   carreraId: string;
-  nivelImpacto: NivelImpacto;
-  asignaturaId?: string;
-  versionMallaId?: string;
-  recurso?: string;
-  descripcion: string;
-  fechaComprometida: string;
+  asignaturaId: string;
+  procedenciaId: string;
+  tipoModificacionId: string;
+  retroalimentacion: string;
+  incorporacion: boolean;
+  /** Opcional: máximo 300 caracteres. */
+  resumenAjuste?: string;
+  fechaSolicitud: string;
+  /** Opcional; si viene, no puede ser anterior a la fecha de solicitud. */
+  fechaAplicacion?: string;
 }
 
-/** Contenido JSON del campo `datos` (multipart junto a los archivos `acta` y `fotos`). */
-export interface DatosSesionNueva {
-  canalId: string;
-  fecha: string;
-  instancia: string;
-  participantes: string[];
-  registros: RegistroNuevo[];
-}
-
-export interface RegistroCreado {
+export interface AjusteCreado {
   id: string;
   correlativo: string;
   carrera: ReferenciaNombrada;
-  nivelImpacto: NivelImpacto;
-  objeto: string;
-  fechaComprometida: string;
+  asignatura: string;
+  procedencia: string;
+  tipoModificacion: string;
+  estado: EstadoRegistro;
+  fechaSolicitud: string;
+  fechaAplicacion: string | null;
 }
 
-/** Respuesta 201 de POST /api/sesiones. */
-export interface RespuestaSesionCreada {
-  sesionId: string;
-  fecha: string;
-  instancia: string;
-  registros: RegistroCreado[];
+/** Respuesta 201 de POST /api/ajustes. */
+export interface RespuestaAjusteCreado {
+  ajuste: AjusteCreado;
 }
 
 export interface EvidenciaResumen {
