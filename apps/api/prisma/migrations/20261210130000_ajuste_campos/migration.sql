@@ -5,9 +5,12 @@
 -- 1. La sesión deja de ser obligatoria: los ajustes nuevos no cuelgan de una sesión.
 ALTER TABLE "registro" ALTER COLUMN "sesion_id" DROP NOT NULL;
 
--- 2. Retroalimentación: la descripción existente se conserva con su nuevo nombre y su límite de 1000.
+-- 2. Retroalimentación: la descripción existente se conserva con su nuevo nombre.
+--    La columna sigue siendo TEXT a propósito. La línea base permitía descripciones de hasta 2000
+--    caracteres, así que estrecharla a 1000 abortaría esta migración en cuanto existiera una más
+--    larga, y perder texto histórico no es una opción. El límite de 1000 para los ajustes nuevos lo
+--    aplican el DTO y el formulario; la base conserva lo que ya tenía.
 ALTER TABLE "registro" RENAME COLUMN "descripcion" TO "retroalimentacion";
-ALTER TABLE "registro" ALTER COLUMN "retroalimentacion" TYPE VARCHAR(1000);
 
 -- 3. Fecha de aplicación: la fecha efectiva existente se conserva con su nuevo nombre.
 ALTER TABLE "registro" RENAME COLUMN "fecha_efectiva" TO "fecha_aplicacion";

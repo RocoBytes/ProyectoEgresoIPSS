@@ -99,6 +99,12 @@ describe('registros: listado, años, detalle y edición', () => {
     ap.reloj.avanzar(-24 * 3_600_000);
   });
 
+  it('el filtro por nivel de impacto ya no existe: llega como campo no permitido', async () => {
+    const r = await llamar(ap.url, 'GET', `/api/registros?nivel=MALLA`, { cookies: cCal });
+    expect(r.estado).toBe(400);
+    expect(r.cuerpo).toMatchObject({ errores: [{ campo: 'nivel', mensaje: 'Campo no permitido' }] });
+  });
+
   it('búsqueda sin distinguir mayúsculas en cada campo y con % y _ literales', async () => {
     const q = (t: string) => listar(`${filtroCarrera()}&q=${encodeURIComponent(t)}`).then(idsDe);
     expect(await q(unico.toLowerCase())).toEqual(expect.arrayContaining([ids['vencido'], ids['hoy'], ids['sinSesion']])); // retroalimentación y recurso

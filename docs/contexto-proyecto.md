@@ -67,6 +67,7 @@ Ajuste:
 - Carrera y asignatura son obligatorias; la asignatura sale del catálogo de esa carrera.
 - Procedencia de la información y tipo de modificación son obligatorios y salen de catálogos editables.
 - La retroalimentación tiene al menos 20 y como máximo 1000 caracteres. El resumen del ajuste es opcional y admite hasta 300 caracteres.
+- El límite de 1000 se valida en la API y en el formulario; la columna guarda TEXT porque el histórico podía tener hasta 2000 caracteres y no se recorta ningún texto existente.
 - La incorporación es Sí o No.
 - La fecha de solicitud no puede ser posterior a hoy. La fecha de aplicación es opcional; si viene, no puede ser posterior a hoy ni anterior a la solicitud.
 - Nace abierto y con correlativo. Todo ajuste nuevo es sobre una asignatura (`nivelImpacto = ASIGNATURA`) y no crea sesión.

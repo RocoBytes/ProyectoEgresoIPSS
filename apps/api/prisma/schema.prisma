@@ -232,7 +232,9 @@ model Registro {
   numero             Int               @default(0)
   correlativo        String            @unique @default("")
   estado             EstadoRegistro    @default(ABIERTO)
-  retroalimentacion  String            @db.VarChar(1000)
+  // TEXT a propósito: el histórico puede tener textos de hasta 2000 caracteres. El límite de
+  // 1000 para los ajustes nuevos se valida en el DTO y en el formulario.
+  retroalimentacion  String
   resumenAjuste      String?           @map("resumen_ajuste") @db.VarChar(300)
   incorporacion      Boolean?
   fechaSolicitud     DateTime          @map("fecha_solicitud") @db.Date
