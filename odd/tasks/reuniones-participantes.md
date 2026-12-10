@@ -1,0 +1,115 @@
+# Reuniones con participantes estructurados
+
+Ubicación: `odd/tasks/reuniones-participantes.md` · Espejo en Engram: `odd/reuniones-participantes/tasks`
+Rama: `feat/reuniones-participantes` · Entrega: **`single-pr` con `size:exception`** (elegida por el usuario el 10-12-2026)
+Pruebas: `npm test` (BD + API + web), `npm run lint`, `npm run typecheck`, `npm run e2e`
+
+## Specs
+
+**S1. El registro interno «Sesion» pasa a llamarse «Reunion».**
+Sin cambio de comportamiento: es un renombrado mecánico con migración de `RENAME`, no de `DROP`/`CREATE`.
+Criterios:
+- Modelo Prisma `Sesion` → `Reunion`, tabla `sesion` → `reunion`; `registro.sesion_id` y `evidencia.sesion_id` → `reunion_id`.
+- Las filas históricas se conservan íntegras (mismos ids, mismos datos). La migración no reescribe valores.
+- `proteger_registro()` se reescribe con `reunion_id` y sigue impidiendo cambiar `anio`, `numero`, `correlativo` y `creado_en`, además de seguir bloqueando cualquier cambio en un registro cerrado o anulado.
+- La **sesión de autenticación** no se toca: `apps/web/src/acceso/sesion.ts`, `useCerrarSesion`, `usuario.sesion_iniciada_en`, `refresh_token`. Son homónimos, no la misma cosa.
+- Contrato compartido: `DetalleRegistro.sesion` → `DetalleRegistro.reunion`; `SesionDelRegistro` → `ReunionDelRegistro`; `OtroRegistroDeSesion` → `OtroRegistroDeReunion`.
+- La UI dice «Reunión» donde decía «Sesión».
+- Pruebas: las suites actuales siguen verdes sin cambiar ninguna expectativa de negocio; `test:bd` gana el caso «cambiar `reunion_id` deja de estar prohibido, `correlativo` y `creado_en` no».
+
+**S2. El acta sigue siendo la evidencia de origen de la reunión.**
+- `POST /api/reuniones` es multipart: campo `datos` con el JSON, `acta` en PDF **obligatoria**, `fotos` opcionales (JPG/PNG, máximo 10).
+- Si falta el acta: «Adjunta el acta en PDF: es la evidencia de origen de la reunión.»
+- Los límites de tamaño, tipos y mensajes son los del `SubidaEvidenciasInterceptor` y `ValidadorArchivos` existentes; no se duplican.
+
+**S3. Campos de la reunión.**
+`sectorId`, `canalId` (tipo de instancia), `fecha`, `instancia` (nombre de la reunión) y `participantes` (S4).
+- `sectorId` es obligatorio al crear y **nulo en el histórico** (no se rellena hacia atrás).
+- `canalId` sigue apuntando al catálogo `canal`; en pantalla se etiqueta «Tipo de instancia».
+- Mensajes: «Selecciona el sector.», «Selecciona el tipo de instancia.», «Indica la fecha de la reunión.», «Escribe el nombre de la reunión.» (5–200 caracteres).
+
+**S4. Participantes estructurados, guardados como foto de esa reunión.**
+Cada participante es una fila propia de la reunión: `nombre`, `profesion`, `cargo`, `organizacion`, `tipoVinculo`.
+- `tipoVinculo` es un `enum` de PostgreSQL `tipo_vinculo` con `ACADEMICO`, `EMPLEADOR`, `EGRESADO`, `COLEGIO_PROFESIONAL`, `OTRO`. Es un conjunto estructural cerrado, no un catálogo editable.
+- `nombre` y `tipoVinculo` son obligatorios. `cargo` y `organizacion` son obligatorios cuando el vínculo es `EMPLEADOR` o `COLEGIO_PROFESIONAL`. `profesion` es opcional.
+- Mensajes: «Escribe el nombre del participante.», «Selecciona el tipo de vínculo.», «Indica el cargo: es obligatorio para empleadores y colegios profesionales.», «Indica la organización: es obligatoria para empleadores y colegios profesionales.»
+- Entre 1 y 50 participantes por reunión, en el orden en que se escribieron.
+- **No hay directorio de personas ni identidad entre reuniones**: profesión, cargo y organización cambian con el tiempo, así que cada reunión guarda su propia foto y no se deduce ni se cruza nada.
+
+**S5. API de reuniones.**
+- `POST /api/reuniones` → 201 `{ reunion: ReunionResumen }`.
+- `GET /api/reuniones` → listado paginado con folio «REU-AAAA-NNN» generado por la base, fecha, sector, instancia, tipo de instancia, cantidad de participantes, cantidad de ajustes y quién la creó.
+- `GET /api/reuniones/:id` → detalle con participantes ordenados, evidencia de origen (acta y fotos) y ajustes vinculados.
+- El listado y el detalle se filtran por el alcance del usuario, igual que registros.
+
+**S6. Vínculo reunión → ajustes.**
+- `PATCH /api/reuniones/:id/vinculos` con `{ registroIds: string[] }` reemplaza el conjunto de ajustes vinculados; es idempotente y sirve para agregar y para quitar.
+- Solo se puede vincular un ajuste cuya carrera pertenezca al **sector de la reunión**; otro sector se rechaza con un error de validación que nombra el ajuste.
+- También se exige que el usuario pueda modificar esa carrera (`AlcanceService.puedeModificarCarrera`), que el ajuste esté `ABIERTO` y que no esté vinculado ya a otra reunión. El trigger `proteger_registro()` bloquea igualmente la modificación de un registro cerrado o anulado, así que la regla no depende de que la API se acuerde.
+- Quitar un ajuste lo deja con `reunion_id` nulo; no borra nada.
+- Los ajustes históricos conservan su `reunion_id` y no se reescriben.
+
+**S7. Web: alta de reunión en `/reuniones/nueva`.**
+Sector, tipo de instancia, fecha, nombre de la reunión, participantes (tabla con nombre, profesión, cargo, organización y vínculo, con alta y baja de filas) y acta. Las validaciones se repiten en Zod antes de enviar y el servidor sigue siendo la autoridad.
+
+**S8. Web: listado `/reuniones` y detalle `/reuniones/:id`.**
+Entrada «Reuniones» en el menú lateral. El listado muestra folio, fecha, sector, instancia, tipo, participantes y ajustes. El detalle muestra la reunión, sus participantes, el acta y los ajustes vinculados con un diálogo para agregar o quitar ajustes del sector.
+
+**S9. El detalle del ajuste muestra su reunión de origen.**
+La tarjeta «Reunión de origen» muestra los participantes estructurados cuando existen y, en el histórico, los textos libres tal como se guardaron. «Otros registros de la reunión» se deriva del vínculo.
+
+**S10. Permisos.**
+Crear una reunión exige al menos una carrera del sector dentro del alcance modificable del usuario (`DIRECTOR_SECTORIAL` por sus sectores, `DIRECTOR_CARRERA` por sus carreras). `ASEGURAMIENTO_CALIDAD` consulta pero no crea ni vincula. Vincular exige alcance sobre la carrera del ajuste.
+
+**S11. Pruebas y documentación.**
+- API: alta con acta obligatoria, validación condicional de cargo/organización, listado y detalle, vínculo por sector y rechazo de otro sector, permiso denegado.
+- BD: migración conserva las filas, `reunion_id` se puede cambiar, `correlativo`/`creado_en` no.
+- Web: alta con participantes (incluida la validación condicional), listado y detalle.
+- e2e: una reunión nueva con participantes estructurados y un ajuste vinculado; el detalle del ajuste muestra los participantes.
+- `docs/contexto-proyecto.md` describe la reunión, los participantes y el vínculo.
+
+## Tasks
+
+- **T1 (S1).** `inline` — Renombrado `Sesion` → `Reunion`: migración con `ALTER TABLE RENAME`, modelos Prisma, `auditar_registro()`, shared, API, semilla, web y pruebas. Commit 1.
+- **T2 (S2, S3, S4).** `inline` — Migración `20261210140000_reuniones`: `reunion.sector_id` nulable, tabla `participante`, enum `tipo_vinculo`, `GRANT` del patrón existente, y `auditar_registro()` que deja de prohibir el cambio de `reunion_id`. Modelos Prisma. Commit 2.
+- **T3 (S5).** `inline` — `packages/shared`: tipos de reunión, participante, vínculo y respuestas. Commit 3.
+- **T4 (S2, S3, S4, S5, S10).** `inline` — API `ReunionesModule`: alta multipart, listado, detalle, alcance y pruebas. Commit 4.
+- **T5 (S6, S10).** `inline` — API `PATCH /api/reuniones/:id/vinculos` con las reglas de sector y alcance, y sus pruebas. Commit 5.
+- **T6 (S7).** `inline` — Web: `/reuniones/nueva`. Commit 6.
+- **T7 (S8).** `inline` — Web: `/reuniones`, `/reuniones/:id`, menú y rutas. Commit 7.
+- **T8 (S9).** `inline` — Web: tarjeta «Reunión de origen» con participantes estructurados y textos históricos. Commit 8.
+- **T9 (S11).** `inline` — Documentación, e2e y cierre de la bitácora. Commit 9.
+
+Todas las tareas van `inline`: ninguna cumple el disparador de escritor delegado (no hay dos unidades independientes de varias horas con superficies disjuntas; la web depende de los contratos de la API).
+
+## Decisiones registradas
+
+**D1. `Participante` desnormalizado por reunión.** Sin tabla de personas: profesión, cargo y organización cambian con el tiempo y el histórico debe conservar lo que se declaró ese día. No hay deduplicación ni identidad entre reuniones.
+
+**D2. `tipoVinculo` es `enum` de PostgreSQL y no catálogo editable.** Es un conjunto estructural cerrado de cinco valores estables; los catálogos editables existen para valores que el negocio corrige seguido (procedencia, tipo de modificación), que no es el caso.
+
+**D3. El vínculo usa `registro.reunion_id`, sin tabla intermedia.** Un ajuste pertenece a una reunión o a ninguna; la columna ya existía para el histórico. El endpoint reemplaza el conjunto de forma idempotente.
+
+**D4. `proteger_registro()` deja de prohibir cambiar `reunion_id`.** El invariante que protegía era que el folio correlativo y la fecha de creación no se pueden falsear; el vínculo es dato nuevo y mutable por diseño. El trigger conserva esas prohibiciones y el bloqueo de modificar un registro cerrado o anulado, y la prueba de BD lo fija.
+
+**D4b. `auditar_registro()` excluye `reunion_id` del historial de cambios.** Vincular una reunión no es una edición del ajuste: `textoHistorial` solo sabe nombrar retroalimentación, resumen e incorporación, así que un cambio de `reunion_id` aparecería como «Se editó el registro.» con dos UUID en el detalle. El vínculo se ve en el detalle del ajuste y en el de la reunión.
+
+**D5. `Canal` no se renombra.** En pantalla es «Tipo de instancia», pero el catálogo sigue siendo `canal` en la base y la API. Renombrar dos cosas a la vez habría hecho ilegible la revisión; queda anotado como deuda de nombres en `docs/contexto-proyecto.md`.
+
+## Entrega
+
+Estrategia: **`single-pr` con `size:exception`** (elegida por el usuario el 10-12-2026). Un PR de `feat/reuniones-participantes` a `main`, con commits por unidad de trabajo.
+
+## Log
+
+**L1** — Pedido original, según el registro de la sesión (texto truncado por el resumen de contexto; el mensaje completo está en la sesión del 10-12-2026 16:04):
+> «Tuvimos la reunión con el cliente y valora el registro de evidencias y sugiere añadir profesión, cargo y empresa a los datos de los participantes. Explica la composición habitual de los comités sectoriales…»
+
+**L2** — Autorización del usuario, textual:
+> «si por favor»
+
+Alcance aprobado en la conversación: participantes como foto por reunión (sin directorio global de personas), reutilizar y renombrar el registro `Sesion`, el ajuste sigue siendo la unidad, vínculo reunión → ajustes, y no reescribir datos históricos.
+
+**L3** — Estrategia de entrega elegida por el usuario (10-12-2026): «single-pr con size:exception», con una previsión de ~1400 líneas autoradas.
+
+**L4** — Exploración previa (10-12-2026). El módulo API `sesiones` se eliminó en `0ee464f`, pero su historial (`b0e4c5d:apps/api/src/sesiones/*`, `b0e4c5d:apps/web/src/sesiones/*`) sirve de plantilla para el alta multipart con acta. Hoy el modelo `Sesion` solo sobrevive como contenedor histórico: `Registro.sesionId` y `Evidencia.sesionId`. `SubidaEvidenciasInterceptor` y `ValidadorArchivos` siguen vigentes y son reutilizables tal cual. `AlcanceService.puedeModificarCarrera` es la autoridad de permisos. La función `auditar_registro()` referencia `NEW.sesion_id`, así que el renombrado de columna obliga a reescribirla en la misma migración.

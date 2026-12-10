@@ -40,17 +40,17 @@ describe('correlativo del registro desde el número 1000 (e2e contra PostgreSQL 
         `INSERT INTO usuario (correo, nombre, hash_contrasena, rol) VALUES ($1, 'Usuario de prueba', '$argon2id$hash-de-prueba', 'DIRECTOR_CARRERA') RETURNING id`,
         [`${sufijo}@ejemplo.cl`],
       );
-      const sesionId = await uno(
-        `INSERT INTO sesion (canal_id, fecha, instancia, creado_por) VALUES ($1, '2026-11-01', 'instancia', $2) RETURNING id`,
+      const reunionId = await uno(
+        `INSERT INTO reunion (canal_id, fecha, instancia, creado_por) VALUES ($1, '2026-11-01', 'instancia', $2) RETURNING id`,
         [canalId, usuarioId],
       );
 
       const emitidos: Array<{ correlativo: string; numero: number }> = [];
       for (let i = 0; i < 3; i += 1) {
         const { rows } = await cliente.query<{ correlativo: string; numero: number }>(
-          `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+          `INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
            VALUES ($1, $2, 'PERFIL_EGRESO', 'descripcion de prueba', '2026-11-01', '2026-12-01', $3) RETURNING correlativo, numero`,
-          [sesionId, carreraId, usuarioId],
+          [reunionId, carreraId, usuarioId],
         );
         const fila = rows[0];
         if (!fila) throw new Error('El INSERT del registro no devolvió fila');

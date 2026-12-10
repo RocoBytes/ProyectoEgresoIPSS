@@ -72,8 +72,8 @@ describe('POST /api/registros/:id/cierre y /anulacion', () => {
       const descarga = await llamar(ap.url, 'GET', `/api/evidencias/${d.evidenciaCierre?.id ?? ''}/descarga`, { cookies: cCal });
       expect(descarga.estado).toBe(200);
       expect(descarga.bytes.equals(PDF)).toBe(true);
-      const ev = await conMigrador((c) => c.query<{ sesion_id: string | null }>('SELECT sesion_id FROM evidencia WHERE id = $1', [f?.evidencia_cierre_id]));
-      expect(ev.rows[0]?.sesion_id).toBeNull();
+      const ev = await conMigrador((c) => c.query<{ reunion_id: string | null }>('SELECT reunion_id FROM evidencia WHERE id = $1', [f?.evidencia_cierre_id]));
+      expect(ev.rows[0]?.reunion_id).toBeNull();
     });
 
     it('lo cierra un director sectorial; JPG y PNG se aceptan; comentario en blanco queda nulo', async () => {

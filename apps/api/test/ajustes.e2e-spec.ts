@@ -54,11 +54,11 @@ describe('POST /api/ajustes', () => {
       async (c) =>
         (
           await c.query<{
-            sesion_id: string | null; nivel_impacto: string; procedencia_id: string; tipo_modificacion_id: string;
+            reunion_id: string | null; nivel_impacto: string; procedencia_id: string; tipo_modificacion_id: string;
             retroalimentacion: string; resumen_ajuste: string | null; incorporacion: boolean;
             fecha_solicitud: string; fecha_aplicacion: string | null; actualizado_por: string;
           }>(
-            `SELECT sesion_id, nivel_impacto::text AS nivel_impacto, procedencia_id, tipo_modificacion_id, retroalimentacion, resumen_ajuste,
+            `SELECT reunion_id, nivel_impacto::text AS nivel_impacto, procedencia_id, tipo_modificacion_id, retroalimentacion, resumen_ajuste,
                     incorporacion, to_char(fecha_solicitud, 'YYYY-MM-DD') AS fecha_solicitud,
                     to_char(fecha_aplicacion, 'YYYY-MM-DD') AS fecha_aplicacion, actualizado_por
                FROM registro WHERE id = $1`,
@@ -67,7 +67,7 @@ describe('POST /api/ajustes', () => {
         ).rows[0],
     );
     expect(fila).toEqual({
-      sesion_id: null,
+      reunion_id: null,
       nivel_impacto: 'ASIGNATURA',
       procedencia_id: e.procedencia,
       tipo_modificacion_id: e.tipoModificacion,

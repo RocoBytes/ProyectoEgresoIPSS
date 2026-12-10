@@ -49,7 +49,7 @@ export class RegistrosService {
           versionMalla: { select: { anio: true } },
           procedencia: { select: { nombre: true } },
           tipoModificacion: { select: { nombre: true } },
-          sesion: { select: { canal: { select: { nombre: true } } } },
+          reunion: { select: { canal: { select: { nombre: true } } } },
         },
       }),
     ]);
@@ -60,7 +60,7 @@ export class RegistrosService {
       carrera: f.carrera,
       asignatura: f.asignatura?.nombre ?? null,
       // En el histórico la procedencia se rellenó desde el canal; el canal queda como último recurso.
-      procedencia: f.procedencia?.nombre ?? f.sesion?.canal.nombre ?? null,
+      procedencia: f.procedencia?.nombre ?? f.reunion?.canal.nombre ?? null,
       tipoModificacion: f.tipoModificacion?.nombre ?? null,
       nivelImpacto: f.nivelImpacto,
       objeto: textoDelObjeto({ nivelImpacto: f.nivelImpacto, carrera: f.carrera.nombre, asignatura: f.asignatura?.nombre, anioMalla: f.versionMalla?.anio, recurso: f.recurso }),
@@ -87,7 +87,7 @@ export class RegistrosService {
         procedencia: true,
         tipoModificacion: true,
         evidenciaCierre: true,
-        sesion: {
+        reunion: {
           include: {
             canal: true,
             creador: { select: { nombre: true } },
@@ -117,7 +117,7 @@ export class RegistrosService {
       }));
     const historial = [...estados, ...ediciones].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
-    const evidencias = r.sesion?.evidencias ?? [];
+    const evidencias = r.reunion?.evidencias ?? [];
     const acta = evidencias.find((e) => e.mime === 'application/pdf');
     const modificable = r.estado === 'ABIERTO' && (await this.alcance.puedeModificarCarrera(usuario, r.carreraId));
     let motivoConsulta: string | undefined;
@@ -134,7 +134,7 @@ export class RegistrosService {
       nivelImpacto: r.nivelImpacto,
       objeto: objeto(r),
       recurso: r.recurso,
-      procedencia: r.procedencia?.nombre ?? r.sesion?.canal.nombre ?? null,
+      procedencia: r.procedencia?.nombre ?? r.reunion?.canal.nombre ?? null,
       tipoModificacion: r.tipoModificacion?.nombre ?? null,
       retroalimentacion: r.retroalimentacion,
       resumenAjuste: r.resumenAjuste,
@@ -146,19 +146,19 @@ export class RegistrosService {
       motivoAnulacion: r.motivoAnulacion,
       evidenciaCierre: r.evidenciaCierre === null ? null : resumen(r.evidenciaCierre),
       creadoEn: r.creadoEn.toISOString(),
-      sesion: r.sesion === null
+      reunion: r.reunion === null
         ? null
         : {
-            id: r.sesion.id,
-            canal: r.sesion.canal.nombre,
-            fecha: deFechaBd(r.sesion.fecha),
-            instancia: r.sesion.instancia,
-            participantes: r.sesion.participantes,
-            creadoPor: r.sesion.creador.nombre,
+            id: r.reunion.id,
+            canal: r.reunion.canal.nombre,
+            fecha: deFechaBd(r.reunion.fecha),
+            instancia: r.reunion.instancia,
+            participantes: r.reunion.participantes,
+            creadoPor: r.reunion.creador.nombre,
             evidencias: { acta: acta === undefined ? null : resumen(acta), fotos: evidencias.filter((e) => e.mime.startsWith('image/')).map(resumen) },
           },
       historial,
-      otrosRegistros: (r.sesion?.registros ?? []).map((o) => ({ id: o.id, correlativo: o.correlativo, carrera: o.carrera.nombre, nivelImpacto: o.nivelImpacto, objeto: objeto(o as unknown as typeof r) })),
+      otrosRegistros: (r.reunion?.registros ?? []).map((o) => ({ id: o.id, correlativo: o.correlativo, carrera: o.carrera.nombre, nivelImpacto: o.nivelImpacto, objeto: objeto(o as unknown as typeof r) })),
       permisos: modificable || motivoConsulta === undefined ? { puedeModificar: modificable } : { puedeModificar: false, motivoConsulta },
     };
   }

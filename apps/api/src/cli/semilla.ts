@@ -114,7 +114,7 @@ async function principal(): Promise<void> {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     const r = await sembrar(prisma);
-    console.log(`Semilla aplicada: ${r.sectores} sectores, ${r.carreras} carreras, ${r.asignaturas} asignaturas y módulos, ${r.canales} canales, ${r.procedencias} procedencias y ${r.tiposModificacion} tipos de modificación, ${r.usuariosNuevos} usuarios nuevos, más ${r.datosDelPrototipo.usuariosInactivos} inactivos, ${r.datosDelPrototipo.mallas} mallas, ${r.datosDelPrototipo.sesiones} sesiones y ${r.datosDelPrototipo.registros} registros nuevos.`);
+    console.log(`Semilla aplicada: ${r.sectores} sectores, ${r.carreras} carreras, ${r.asignaturas} asignaturas y módulos, ${r.canales} canales, ${r.procedencias} procedencias y ${r.tiposModificacion} tipos de modificación, ${r.usuariosNuevos} usuarios nuevos, más ${r.datosDelPrototipo.usuariosInactivos} inactivos, ${r.datosDelPrototipo.mallas} mallas, ${r.datosDelPrototipo.reuniones} reuniones y ${r.datosDelPrototipo.registros} registros nuevos.`);
   } finally {
     await prisma.$disconnect();
   }

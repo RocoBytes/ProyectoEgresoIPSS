@@ -33,12 +33,12 @@ const debeFallar = async (sql, params = []) => {
   try { await api.query(sql, params); return null; } catch (e) { return e.code + ' ' + e.message.split('\n')[0]; }
 };
 
-// --- T1: sesión con dos registros en una transacción
+// --- T1: reunión con dos registros en una transacción
 const c = await api.connect();
 await c.query('BEGIN');
-const ses = (await c.query(`INSERT INTO sesion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-11-05', 'Comité TI', '{}', $2) RETURNING id`, [canal, u1])).rows[0].id;
-const r1 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar asignatura A', '2026-11-01', '2026-12-01', $3) RETURNING id, correlativo, estado`, [ses, carrera, u1])).rows[0];
-const r2 = (await c.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por, anio, numero, correlativo, estado, creado_en) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar malla B', '2026-11-01', '2027-03-01', $3, 1999, 7, 'X-FALSO', 'CERRADO', '2020-01-01') RETURNING id, correlativo, estado, creado_en`, [ses, carrera, u1])).rows[0];
+const ses = (await c.query(`INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-11-05', 'Comité TI', '{}', $2) RETURNING id`, [canal, u1])).rows[0].id;
+const r1 = (await c.query(`INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar asignatura A', '2026-11-01', '2026-12-01', $3) RETURNING id, correlativo, estado`, [ses, carrera, u1])).rows[0];
+const r2 = (await c.query(`INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por, anio, numero, correlativo, estado, creado_en) VALUES ($1, $2, 'PERFIL_EGRESO', 'Actualizar malla B', '2026-11-01', '2027-03-01', $3, 1999, 7, 'X-FALSO', 'CERRADO', '2020-01-01') RETURNING id, correlativo, estado, creado_en`, [ses, carrera, u1])).rows[0];
 await c.query('COMMIT'); c.release();
 const anio = new Intl.DateTimeFormat('en', { timeZone: 'America/Santiago', year: 'numeric' }).format(new Date());
 paso('T1 correlativos consecutivos', r1.correlativo === `R-${anio}-001` && r2.correlativo === `R-${anio}-002`, `${r1.correlativo}, ${r2.correlativo}`);
@@ -73,7 +73,7 @@ let err = await debeFallar(`UPDATE registro SET estado = 'CERRADO', actualizado_
 paso('T3 cerrar sin fecha ni evidencia', !!err && err.startsWith('23514'), err);
 err = await debeFallar(`UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-11-20', actualizado_por = $2 WHERE id = $1`, [r1.id, u2]);
 paso('T3 cerrar con fecha y sin evidencia', !!err && err.startsWith('23514'), err);
-const ev = (await api.query(`INSERT INTO evidencia (sesion_id, nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ($1, 'malla.pdf', 'application/pdf', 1000, repeat('a', 64), 'x/y', $2) RETURNING id`, [ses, u1])).rows[0].id;
+const ev = (await api.query(`INSERT INTO evidencia (reunion_id, nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ($1, 'malla.pdf', 'application/pdf', 1000, repeat('a', 64), 'x/y', $2) RETURNING id`, [ses, u1])).rows[0].id;
 await api.query(`UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-11-20', evidencia_cierre_id = $2, actualizado_por = $3 WHERE id = $1`, [r1.id, ev, u2]);
 const hist = (await api.query(`SELECT estado_anterior, estado_nuevo, usuario FROM historial_estado WHERE registro_id = $1 ORDER BY id`, [r1.id])).rows;
 paso('T3 cierre válido deja historial', hist.length === 2 && hist[1].estado_nuevo === 'CERRADO' && hist[1].usuario === u2, JSON.stringify(hist[1]));
@@ -96,6 +96,21 @@ paso('T6 mover la fecha comprometida deja huella', cam.length === 1 && cam[0].ca
 // --- T7: correlativo inmutable
 err = await debeFallar(`UPDATE registro SET correlativo = 'R-2026-999', actualizado_por = $2 WHERE id = $1`, [r2.id, u2]);
 paso('T7 cambiar el correlativo', !!err && err.startsWith('23514'), err);
+err = await debeFallar(`UPDATE registro SET creado_en = '2020-01-01', actualizado_por = $2 WHERE id = $1`, [r2.id, u2]);
+paso('T7 cambiar la fecha de creación', !!err && err.startsWith('23514'), err);
+
+// --- T7b: la reunión de un registro abierto se puede vincular y desvincular; no deja huella de edición
+const rLibre = (await api.query(`INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', 'Registro para vincular', '2026-11-01', '2027-02-01', $3) RETURNING id`, [ses, carrera, u3])).rows[0].id;
+const otraReunion = (await api.query(`INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-11-06', 'Comité de enlace', '{}', $2) RETURNING id`, [canal, u1])).rows[0].id;
+err = await debeFallar(`UPDATE registro SET reunion_id = $2, actualizado_por = $3 WHERE id = $1`, [rLibre, otraReunion, u2]);
+paso('T7b vincular un registro abierto a otra reunión', err === null, err ?? 'sin error');
+const vinculo = (await api.query(`SELECT reunion_id FROM registro WHERE id = $1`, [rLibre])).rows[0].reunion_id;
+const huellas = (await api.query(`SELECT count(*)::int n FROM historial_cambio WHERE registro_id = $1 AND cambios ? 'reunion_id'`, [rLibre])).rows[0].n;
+paso('T7b el vínculo se guarda y no cuenta como edición', vinculo === otraReunion && huellas === 0, `reunion=${String(vinculo)}, huellas=${String(huellas)}`);
+err = await debeFallar(`UPDATE registro SET reunion_id = NULL, actualizado_por = $2 WHERE id = $1`, [rLibre, u2]);
+paso('T7b desvincular el registro', err === null, err ?? 'sin error');
+err = await debeFallar(`UPDATE registro SET reunion_id = $2, actualizado_por = $3 WHERE id = $1`, [r1.id, otraReunion, u2]);
+paso('T7b un registro cerrado no cambia de reunión', !!err && err.startsWith('23514'), err);
 
 // --- T8: concurrencia: 200 inserciones en paralelo con 20 conexiones y cerca de 10 % de rollbacks
 const antes = (await api.query('SELECT count(*)::int n FROM registro')).rows[0].n;
@@ -105,7 +120,7 @@ await Promise.all(Array.from({ length: 200 }, async (_, i) => {
   const cl = await api.connect();
   try {
     await cl.query('BEGIN');
-    await cl.query(`INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', $3, '2026-11-01', '2027-01-15', $4)`, [ses, carrera, 'Registro concurrente ' + i, u3]);
+    await cl.query(`INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, 'PERFIL_EGRESO', $3, '2026-11-01', '2027-01-15', $4)`, [ses, carrera, 'Registro concurrente ' + i, u3]);
     if (i % 10 === 3) { await cl.query('ROLLBACK'); } else { await cl.query('COMMIT'); confirmadas++; }
   } finally { cl.release(); }
 }));

@@ -25,7 +25,7 @@ export function detalleBase(cambios: Partial<DetalleRegistro> = {}): DetalleRegi
     motivoAnulacion: null,
     evidenciaCierre: null,
     creadoEn: '2026-05-02T15:00:00Z',
-    sesion: null,
+    reunion: null,
     historial: [{ tipo: 'CREACION', fecha: '2026-05-02T15:00:00Z', usuario: 'Paula Rojas' }],
     otrosRegistros: [],
     permisos: { puedeModificar: true },

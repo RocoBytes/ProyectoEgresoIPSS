@@ -1,4 +1,4 @@
-import type { EvidenciaResumen } from './sesiones.js';
+import type { EvidenciaResumen } from './evidencias.js';
 
 /** Una versión de malla de una carrera. */
 export interface VersionMallaListada {

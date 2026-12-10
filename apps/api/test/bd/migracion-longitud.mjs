@@ -110,6 +110,11 @@ try {
     procedencia ? `${procedencia.nombre}, activo=${String(procedencia.activo)}` : 'sin procedencia',
   );
 
+  const { rows: [reunion] } = await cliente.query('SELECT id FROM reunion WHERE id = $1', [sesion.id]);
+  paso('el renombrado conserva la reunión histórica con el mismo id', reunion?.id === sesion.id);
+  const { rows: [vinculo] } = await cliente.query('SELECT reunion_id FROM registro WHERE id = $1', [registro.id]);
+  paso('el renombrado conserva el vínculo del registro con su reunión', vinculo.reunion_id === sesion.id);
+
   const { rows: [restricciones] } = await cliente.query(
     `SELECT count(*) FILTER (WHERE conname = 'registro_cierre_completo')::int AS cierre,
             count(*) FILTER (WHERE conname = 'registro_fecha_efectiva_solo_cerrado')::int AS anterior

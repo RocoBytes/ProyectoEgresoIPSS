@@ -8,7 +8,7 @@ En el IPSS la retroalimentación sobre las carreras llega por varios canales (re
 
 La unidad de ingreso es el ajuste: un registro sobre una asignatura de una carrera. Cada ajuste dice de dónde salió la información (procedencia), qué se modificó (tipo de modificación), la retroalimentación que lo motiva, un resumen opcional, si la modificación se incorpora y sus fechas de solicitud y de aplicación. El ajuste se cierra con evidencia del cambio hecho o se anula con un motivo. Un panel muestra los indicadores por año, sector y carrera.
 
-El modelo anterior, centrado en sesiones con acta y varios registros por sesión, se conserva solo para el histórico: los ajustes nuevos no crean sesión ni piden participantes ni acta.
+El modelo anterior, centrado en reuniones con acta y varios registros por reunión, se conserva solo para el histórico: los ajustes nuevos no crean reunión ni piden participantes ni acta.
 
 Queda fuera el seguimiento de tareas asignadas a personas y toda integración con otros sistemas del instituto (RNF-11).
 
@@ -47,14 +47,14 @@ Fuera de su alcance, un director ve el registro en modo consulta con el motivo a
 - RF-01 Inicio de sesión con correo institucional y contraseña.
 - RF-02 Sesión activa y funciones restringidas según el rol.
 - RF-03 Registro del ajuste: carrera, asignatura, procedencia de la información, retroalimentación, incorporación, tipo de modificación, resumen y fechas de solicitud y de aplicación.
-- RF-04 Evidencia de cierre: documento en PDF, JPG o PNG. Respalda el ajuste cerrado. Los ajustes históricos conservan la evidencia de origen de su sesión.
+- RF-04 Evidencia de cierre: documento en PDF, JPG o PNG. Respalda el ajuste cerrado. Los ajustes históricos conservan la evidencia de origen de su reunión.
 - RF-05 Un ajuste por asignatura y carrera, siempre sobre una asignatura del catálogo de la carrera.
 - RF-06 Versiones de malla por carrera, con año y fecha de vigencia.
 - RF-07 Indicadores del año: total, abiertos, cerrados y carreras con ajustes.
 - RF-08 Distribuciones por procedencia de la información, tipo de modificación, sector, carrera y año, y últimos ajustes.
 - RF-09 Listado con filtros combinables por año, sector, carrera, asignatura, procedencia, tipo de modificación y estado.
 - RF-10 Exportación a Excel de exactamente las filas del listado filtrado.
-- RF-11 Ficha del ajuste con sus datos, la evidencia de cierre, el historial y, si es histórico, los demás registros de su sesión.
+- RF-11 Ficha del ajuste con sus datos, la evidencia de cierre, el historial y, si es histórico, los demás ajustes de su reunión.
 - RF-12 Cierre con fecha de aplicación, evidencia y comentario opcional.
 - RF-13 Anulación con motivo. No existe borrado físico.
 - RF-14 Tres estados con el mismo nombre en toda la aplicación: abierto, cerrado y anulado.
@@ -70,14 +70,14 @@ Ajuste:
 - El límite de 1000 se valida en la API y en el formulario; la columna guarda TEXT porque el histórico podía tener hasta 2000 caracteres y no se recorta ningún texto existente.
 - La incorporación es Sí o No.
 - La fecha de solicitud no puede ser posterior a hoy. La fecha de aplicación es opcional; si viene, no puede ser posterior a hoy ni anterior a la solicitud.
-- Nace abierto y con correlativo. Todo ajuste nuevo es sobre una asignatura (`nivelImpacto = ASIGNATURA`) y no crea sesión.
+- Nace abierto y con correlativo. Todo ajuste nuevo es sobre una asignatura (`nivelImpacto = ASIGNATURA`) y no crea reunión.
 - Solo un ajuste abierto se edita, y solo su retroalimentación, su resumen y su incorporación; cada edición queda en el historial.
 - Cierre: fecha de aplicación obligatoria, ni posterior a hoy ni anterior a la solicitud; evidencia obligatoria en PDF, JPG o PNG; comentario opcional.
 - Anulación: motivo de al menos 10 caracteres.
 - Cerrado y anulado son finales. No hay reapertura.
 - Vencido es un ajuste abierto histórico cuya fecha comprometida ya pasó. No es un estado. Los ajustes nuevos no fijan fecha comprometida, así que no vencen.
 
-Los ajustes históricos conservan su nivel de impacto, su fecha comprometida, su evidencia de origen y su sesión; no se migran ni se borran.
+Los ajustes históricos conservan su nivel de impacto, su fecha comprometida, su evidencia de origen y su reunión; no se migran ni se borran.
 
 Archivos: 20 MB como máximo. HEIC se rechaza con un mensaje que pide convertir a JPG. La malla se sube en PDF, una por carrera y año.
 
@@ -96,20 +96,20 @@ Listado: 10 filas por página, búsqueda por número, asignatura o texto, y el e
 
 ## Modelo de datos
 
-Quince tablas previstas. La validación ya probó seis con sus reglas: `sesion`, `evidencia`, `registro`, `historial_estado`, `historial_cambio` y `contador_correlativo`. El esquema del producto las amplía sin debilitar ninguna regla.
+Quince tablas previstas. La validación ya probó seis con sus reglas: `reunion`, `evidencia`, `registro`, `historial_estado`, `historial_cambio` y `contador_correlativo`. El esquema del producto las amplía sin debilitar ninguna regla.
 
 - `sector`: nombre. Son 4.
 - `carrera`: sector y nombre. Son 48.
 - `asignatura`: carrera, código y nombre.
-- `canal`: nombre y activo. Son 6. Queda para el histórico de sesiones.
+- `canal`: nombre y activo. Son 6. Es el «tipo de instancia» de la reunión y queda para el histórico.
 - `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales.
 - `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales.
 - `version_malla`: carrera, año, vigente desde, archivo y quién la subió. Única por carrera y año.
 - `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos y bloqueado hasta.
 - `refresh_token`: usuario, hash, expira en y revocado en.
-- `sesion`: canal, fecha, instancia, participantes, creada por y creada en. Solo la usan los registros históricos.
-- `evidencia`: sesión (solo en evidencia de origen), nombre original, tipo, tamaño, SHA-256, ruta, subida por y creada en.
-- `registro`: sesión (opcional; nula en los ajustes nuevos), carrera, asignatura, procedencia de la información, tipo de modificación, retroalimentación, resumen del ajuste, incorporación, fechas de solicitud y de aplicación, nivel de impacto, objeto afectado, recurso, fecha comprometida (legado), estado, evidencia de cierre, comentario de cierre, motivo de anulación, año, número, correlativo único y actualizado por.
+- `reunion`: canal (tipo de instancia), fecha, instancia, participantes de texto libre (histórico), creada por y creada en. Antes se llamaba `sesion`.
+- `evidencia`: reunión (solo en evidencia de origen), nombre original, tipo, tamaño, SHA-256, ruta, subida por y creada en.
+- `registro`: reunión (opcional; nula en los ajustes nuevos y mientras no se vincule), carrera, asignatura, procedencia de la información, tipo de modificación, retroalimentación, resumen del ajuste, incorporación, fechas de solicitud y de aplicación, nivel de impacto, objeto afectado, recurso, fecha comprometida (legado), estado, evidencia de cierre, comentario de cierre, motivo de anulación, año, número, correlativo único y actualizado por.
 - `historial_estado`: registro, estado anterior, estado nuevo, usuario y fecha. Lo escribe un trigger.
 - `historial_cambio`: registro, usuario, cambios en JSONB y fecha. Lo escribe un trigger.
 - `contador_correlativo`: año y último número. Lo usa el trigger del correlativo.
@@ -120,7 +120,7 @@ Reglas que hace cumplir la base:
 - El correlativo R-AAAA-NNN lo asigna un trigger. Toma el año de ingreso en hora de Santiago y bloquea la fila contadora hasta el commit. Con 200 inserciones concurrentes no hubo duplicados ni saltos.
 - La API no puede fijar correlativo, estado inicial ni fecha de creación.
 - Cerrado exige fecha de aplicación y evidencia. Anulado exige motivo.
-- Un registro cerrado o anulado no admite cambios. El correlativo, la sesión (cuando existe) y la fecha de creación no cambian nunca.
+- Un registro cerrado o anulado no admite cambios. El correlativo y la fecha de creación no cambian nunca; la reunión sí se puede vincular o desvincular mientras el registro está abierto, y esa operación no cuenta como edición en la trazabilidad.
 - Cada cambio de estado y cada edición quedan en los historiales, que la API solo puede leer.
 
 ## Infraestructura

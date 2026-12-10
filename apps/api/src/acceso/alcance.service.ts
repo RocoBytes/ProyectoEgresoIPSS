@@ -11,7 +11,7 @@ const porNombre = (a: ReferenciaNombrada, b: ReferenciaNombrada): number => a.no
 
 /**
  * Decide qué carreras puede modificar cada rol (ADR 0002). Lo usa /yo y lo usarán los módulos
- * de sesiones y registros; ver una carrera es otra cosa y no se limita aquí.
+ * de reuniones y registros; ver una carrera es otra cosa y no se limita aquí.
  */
 @Injectable()
 export class AlcanceService {
