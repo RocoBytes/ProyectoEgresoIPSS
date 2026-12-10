@@ -112,6 +112,23 @@ paso('T7b desvincular el registro', err === null, err ?? 'sin error');
 err = await debeFallar(`UPDATE registro SET reunion_id = $2, actualizado_por = $3 WHERE id = $1`, [r1.id, otraReunion, u2]);
 paso('T7b un registro cerrado no cambia de reunión', !!err && err.startsWith('23514'), err);
 
+// --- T7c: participantes estructurados
+const reunionConSector = (await api.query(`INSERT INTO reunion (sector_id, canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, $2, '2026-11-07', 'Comité con participantes', '{}', $3) RETURNING id`, [sector, canal, u1])).rows[0].id;
+const participante = (tipo, nombre, cargo, organizacion) =>
+  debeFallar(`INSERT INTO participante (reunion_id, nombre, cargo, organizacion, tipo_vinculo) VALUES ($1, $2, $3, $4, $5)`, [reunionConSector, nombre, cargo, organizacion, tipo]);
+err = await participante('EMPLEADOR', 'Ana Pérez', null, 'Empresa X');
+paso('T7c un empleador sin cargo se rechaza', !!err && err.startsWith('23514'), err);
+err = await participante('COLEGIO_PROFESIONAL', 'Luis Soto', 'Presidente', '  ');
+paso('T7c un colegio profesional sin organización se rechaza', !!err && err.startsWith('23514'), err);
+err = await participante('EMPLEADOR', 'Ana Pérez', 'Gerente de operaciones', 'Empresa X');
+paso('T7c un empleador con cargo y organización se acepta', err === null, err ?? 'sin error');
+err = await participante('ACADEMICO', 'Marta Ruiz', null, null);
+paso('T7c un académico solo necesita nombre y vínculo', err === null, err ?? 'sin error');
+err = await participante('ACADEMICO', '   ', null, null);
+paso('T7c un participante sin nombre se rechaza', !!err && err.startsWith('23514'), err);
+err = await debeFallar(`UPDATE participante SET cargo = 'Otro' WHERE reunion_id = $1`, [reunionConSector]);
+paso('T7c los participantes se escriben al crear la reunión, no se editan', !!err && err.startsWith('42501'), err);
+
 // --- T8: concurrencia: 200 inserciones en paralelo con 20 conexiones y cerca de 10 % de rollbacks
 const antes = (await api.query('SELECT count(*)::int n FROM registro')).rows[0].n;
 let confirmadas = 0;

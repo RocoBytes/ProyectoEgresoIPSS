@@ -70,8 +70,8 @@ Crear una reunión exige al menos una carrera del sector dentro del alcance modi
 
 ## Tasks
 
-- **T1 (S1).** `inline` — Renombrado `Sesion` → `Reunion`: migración con `ALTER TABLE RENAME`, modelos Prisma, `auditar_registro()`, shared, API, semilla, web y pruebas. Commit 1.
-- **T2 (S2, S3, S4).** `inline` — Migración `20261210140000_reuniones`: `reunion.sector_id` nulable, tabla `participante`, enum `tipo_vinculo`, `GRANT` del patrón existente, y `auditar_registro()` que deja de prohibir el cambio de `reunion_id`. Modelos Prisma. Commit 2.
+- **T1 (S1).** ✅ `bfe6479` — Renombrado `Sesion` → `Reunion`: migración `20261210140000_renombrado_reunion` con `ALTER TABLE RENAME`, modelos Prisma, `proteger_registro()`/`auditar_registro()`, shared (`sesiones.ts` → `ajustes.ts` + `evidencias.ts`), API, semilla, web, pruebas y documentación. Evidencia: `npm test` → BD 26/26 + migración 9/9, API 322/322, Web 177/177; lint y typecheck en 0; `T7b` comprueba que el vínculo cambia y no deja huella de edición.
+- **T2 (S2, S3, S4).** `inline` — Migración `20261210150000_participantes`: `reunion.sector_id` nulable con su `FK` e índice, tabla `participante` con los `CHECK` de nombre, orden y cargo/organización, enum `tipo_vinculo` y `GRANT INSERT`. Modelos Prisma y pruebas de BD. Commit 2.
 - **T3 (S5).** `inline` — `packages/shared`: tipos de reunión, participante, vínculo y respuestas. Commit 3.
 - **T4 (S2, S3, S4, S5, S10).** `inline` — API `ReunionesModule`: alta multipart, listado, detalle, alcance y pruebas. Commit 4.
 - **T5 (S6, S10).** `inline` — API `PATCH /api/reuniones/:id/vinculos` con las reglas de sector y alcance, y sus pruebas. Commit 5.

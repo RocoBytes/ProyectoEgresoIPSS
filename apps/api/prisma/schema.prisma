@@ -47,6 +47,7 @@ model Sector {
   nombre   String          @unique
   carreras Carrera[]
   usuarios UsuarioSector[]
+  reuniones Reunion[]
 
   @@map("sector")
 }
@@ -187,18 +188,49 @@ model RefreshToken {
 /// «Sesión» quedó reservado para la sesión de autenticación.
 model Reunion {
   id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sectorId      String?     @map("sector_id") @db.Uuid
   canalId       String      @map("canal_id") @db.Uuid
   fecha         DateTime    @db.Date
   instancia     String
+  /// Lista de textos del histórico; los participantes nuevos viven en `participantesEstructurados`.
   participantes String[]
   creadoPor     String      @map("creado_por") @db.Uuid
   creadoEn      DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  sector        Sector?     @relation(fields: [sectorId], references: [id])
   canal         Canal       @relation(fields: [canalId], references: [id])
   creador       Usuario     @relation(fields: [creadoPor], references: [id])
   registros     Registro[]
   evidencias    Evidencia[]
+  participantesEstructurados Participante[]
 
+  @@index([sectorId])
   @@map("reunion")
+}
+
+enum TipoVinculo {
+  ACADEMICO
+  EMPLEADOR
+  EGRESADO
+  COLEGIO_PROFESIONAL
+  OTRO
+
+  @@map("tipo_vinculo")
+}
+
+/// Foto de un participante en una reunión concreta: no hay directorio de personas ni identidad entre reuniones.
+model Participante {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reunionId    String      @map("reunion_id") @db.Uuid
+  nombre       String
+  profesion    String?
+  cargo        String?
+  organizacion String?
+  tipoVinculo  TipoVinculo @map("tipo_vinculo")
+  orden        Int         @default(0)
+  reunion      Reunion     @relation(fields: [reunionId], references: [id], onDelete: Cascade)
+
+  @@index([reunionId])
+  @@map("participante")
 }
 
 model Evidencia {
