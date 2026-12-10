@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { QueryResultRow } from 'pg';
 import type { DetalleReunion, RespuestaListadoReuniones, RespuestaReunionCreada } from '@ipss/shared';
 import { hoyEnSantiago } from '../src/comun/fecha-texto';
 import { type AppDePruebas, conMigrador, levantarApp } from './ayudas/acceso';
@@ -208,4 +209,131 @@ describe('reuniones: alta con acta, listado y detalle', () => {
     expect((await llamar(ap.url, 'GET', `/api/reuniones/${randomUUID()}`, { cookies: cSec })).estado).toBe(404);
     expect((await llamar(ap.url, 'GET', '/api/reuniones')).estado).toBe(401);
   });
+  describe('PATCH /api/reuniones/:id/vinculos', () => {
+    const uno = async <T extends QueryResultRow>(sql: string, parametros: unknown[]): Promise<T> =>
+      conMigrador(async (c) => {
+        const fila = (await c.query<T>(sql, parametros)).rows[0];
+        if (fila === undefined) throw new Error('El INSERT de la prueba no devolvió fila');
+        return fila;
+      });
+
+    const crearAjuste = (carreraId: string) =>
+      uno<{ id: string; correlativo: string }>(
+        `INSERT INTO registro (carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+         VALUES ($1, 'PERFIL_EGRESO', 'Ajuste para vincular a una reunión', '2026-11-01', '2027-01-01', $2) RETURNING id, correlativo`,
+        [carreraId, e.sectorial.id],
+      );
+    const cerrarAjuste = async (id: string) => {
+      const evidencia = await uno<{ id: string }>(
+        "INSERT INTO evidencia (nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ('cierre.pdf', 'application/pdf', 1, $1, $2, $3) RETURNING id",
+        ['0'.repeat(64), randomUUID(), e.sectorial.id],
+      );
+      await conMigrador((c) => c.query("UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-12-01', evidencia_cierre_id = $2 WHERE id = $1", [id, evidencia.id]));
+    };
+    const reunionDeAjuste = (id: string) =>
+      uno<{ reunion_id: string | null }>('SELECT reunion_id FROM registro WHERE id = $1', [id]).then((f) => f.reunion_id);
+    const vincular = (reunionId: string, registroIds: string[], c?: Record<string, string>) =>
+      llamar<DetalleReunion & Errores>(ap.url, 'PATCH', `/api/reuniones/${reunionId}/vinculos`, { cookies: c ?? cSec, json: { registroIds } });
+
+    it('reemplaza el conjunto: agrega, repite sin cambios y quita sin borrar', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const a = await crearAjuste(e.carreraA);
+      const b = await crearAjuste(e.carreraA);
+
+      const primero = await vincular(reunion, [a.id]);
+      expect(primero.estado).toBe(200);
+      expect(primero.cuerpo.ajustes.map((x) => x.correlativo)).toEqual([a.correlativo]);
+      expect(primero.cuerpo.permisos).toEqual({ puedeVincular: true });
+
+      // Idempotente: repetir el mismo conjunto no cambia nada.
+      const repetido = await vincular(reunion, [a.id]);
+      expect(repetido.estado).toBe(200);
+      expect(repetido.cuerpo.ajustes.map((x) => x.correlativo)).toEqual([a.correlativo]);
+
+      const reemplazo = await vincular(reunion, [b.id]);
+      expect(reemplazo.cuerpo.ajustes.map((x) => x.correlativo)).toEqual([b.correlativo]);
+      expect(await reunionDeAjuste(a.id)).toBeNull();
+      expect(await reunionDeAjuste(b.id)).toBe(reunion);
+
+      const vacio = await vincular(reunion, []);
+      expect(vacio.estado).toBe(200);
+      expect(vacio.cuerpo.ajustes).toEqual([]);
+      expect(await reunionDeAjuste(b.id)).toBeNull();
+      // Quitar no borra el ajuste.
+      expect(await uno('SELECT id FROM registro WHERE id = $1', [b.id])).toEqual({ id: b.id });
+    });
+
+    it('rechaza ajustes de otro sector, cerrados, ya vinculados o inexistentes', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const otra = (await crear(datos())).cuerpo.reunion.id;
+
+      const fuera = await crearAjuste(e.carreraB);
+      const respuesta = await vincular(reunion, [fuera.id]);
+      expect(respuesta.estado).toBe(400);
+      expect(respuesta.cuerpo.errores).toEqual([
+        { campo: 'registroIds', mensaje: `Estos ajustes no pertenecen al sector de la reunión: ${fuera.correlativo}.` },
+      ]);
+
+      const cerrado = await crearAjuste(e.carreraA);
+      await cerrarAjuste(cerrado.id);
+      const porCerrado = await vincular(reunion, [cerrado.id]);
+      expect(porCerrado.estado).toBe(400);
+      expect(porCerrado.cuerpo.errores[0]?.mensaje).toContain('cerrados o anulados');
+      expect(porCerrado.cuerpo.errores[0]?.mensaje).toContain(cerrado.correlativo);
+
+      const ocupado = await crearAjuste(e.carreraA);
+      expect((await vincular(otra, [ocupado.id])).estado).toBe(200);
+      const porOcupado = await vincular(reunion, [ocupado.id]);
+      expect(porOcupado.estado).toBe(400);
+      expect(porOcupado.cuerpo.errores[0]?.mensaje).toBe(`Estos ajustes ya están vinculados a otra reunión: ${ocupado.correlativo}.`);
+
+      const inexistente = await vincular(reunion, [randomUUID()]);
+      expect(inexistente.estado).toBe(400);
+      expect(inexistente.cuerpo.errores[0]?.mensaje).toContain('ya no existe');
+    });
+
+    it('exige alcance sobre la carrera del ajuste y no deja vincular a Calidad', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      // Mismo sector, pero el director de carrera solo tiene la carrera A.
+      const ajeno = await crearAjuste(e.carreraA2);
+      const fuera = await vincular(reunion, [ajeno.id], cCar);
+      expect(fuera.estado).toBe(403);
+      expect(fuera.cuerpo.message).toContain('está fuera de tu alcance');
+
+      const calidad = await vincular(reunion, [ajeno.id], cCal);
+      expect(calidad.estado).toBe(403);
+    });
+
+    it('una reunión histórica sin sector no admite vínculos', async () => {
+      const historica = await uno<{ id: string }>(
+        "INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2025-03-10', 'Comité histórico', '{}', $2) RETURNING id",
+        [e.canal, e.sectorial.id],
+      );
+      const r = await vincular(historica.id, []);
+      expect(r.estado).toBe(409);
+      expect(r.cuerpo.message).toBe('Esta reunión es histórica y no tiene sector: no admite ajustes vinculados.');
+    });
+
+    it('no deja desvincular un ajuste que se cerró después de vincularlo', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const ajuste = await crearAjuste(e.carreraA);
+      expect((await vincular(reunion, [ajuste.id])).estado).toBe(200);
+
+      // Mientras siga vinculado no se toca: la reunión se puede volver a guardar sin error.
+      const igual = await vincular(reunion, [ajuste.id]);
+      expect(igual.estado).toBe(200);
+
+      await cerrarAjuste(ajuste.id);
+      const quitar = await vincular(reunion, []);
+      expect(quitar.estado).toBe(409);
+      expect(quitar.cuerpo.message).toBe(`Estos ajustes están cerrados o anulados y no se pueden desvincular: ${ajuste.correlativo}.`);
+      expect(await reunionDeAjuste(ajuste.id)).toBe(reunion);
+    });
+
+    it('sin sesión: 401; reunión inexistente: 404', async () => {
+      expect((await llamar(ap.url, 'PATCH', `/api/reuniones/${randomUUID()}/vinculos`, { json: { registroIds: [] } })).estado).toBe(401);
+      expect((await vincular(randomUUID(), [])).estado).toBe(404);
+    });
+  });
+
 });

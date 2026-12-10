@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import type { DetalleReunion, RespuestaListadoReuniones, RespuestaReunionCreada } from '@ipss/shared';
 import { Roles, TODOS_LOS_ROLES } from '../acceso/roles';
 import { UsuarioActual, type UsuarioAutenticado } from '../acceso/usuario-autenticado';
 import { SubidaEvidenciasInterceptor } from '../evidencias/subida-evidencias.interceptor';
 import { ListarReunionesDto } from './dto/listar-reuniones.dto';
+import { VinculosReunionDto } from './dto/vinculos-reunion.dto';
 import { type ArchivosSubidos, ReunionesService } from './reuniones.service';
 
 // Un id mal formado es, para el usuario, una reunión que no existe.
@@ -36,5 +37,16 @@ export class ReunionesController {
     @UploadedFiles() archivos: ArchivosSubidos | undefined,
   ): Promise<RespuestaReunionCreada> {
     return this.reuniones.crear(usuario, datos, archivos ?? {});
+  }
+
+  // Reemplaza el conjunto completo: el mismo PATCH agrega y quita, y repetirlo no cambia nada.
+  @Roles('DIRECTOR_SECTORIAL', 'DIRECTOR_CARRERA')
+  @Patch(':id/vinculos')
+  reemplazarVinculos(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', idDeReunion) id: string,
+    @Body() cuerpo: VinculosReunionDto,
+  ): Promise<DetalleReunion> {
+    return this.reuniones.reemplazarVinculos(usuario, id, cuerpo.registroIds);
   }
 }

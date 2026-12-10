@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises';
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import type { DetalleReunion, ErrorValidacion, ReunionResumen, RespuestaListadoReuniones, RespuestaReunionCreada } from '@ipss/shared';
@@ -17,6 +17,11 @@ export const POR_PAGINA = 10;
 const MENSAJE_ACTA = 'Adjunta el acta en PDF: es la evidencia de origen de la reunión.';
 const MENSAJE_CANAL = 'Selecciona el tipo de instancia.';
 const MENSAJE_NO_ENCONTRADA = 'No encontramos esa reunión';
+const MENSAJE_SIN_SECTOR = 'Esta reunión es histórica y no tiene sector: no admite ajustes vinculados.';
+const SIN_AJUSTES = 'Uno de los ajustes ya no existe. Actualiza la lista y vuelve a intentarlo.';
+
+/** Los correlativos separados por coma, para nombrar en el mensaje exactamente qué ajustes fallaron. */
+const correlativos = (filas: ReadonlyArray<{ correlativo: string }>): string => filas.map((f) => f.correlativo).join(', ');
 
 export interface ArchivosSubidos {
   acta?: Express.Multer.File[];
@@ -226,6 +231,71 @@ export class ReunionesService {
         ? { puedeVincular: true }
         : { puedeVincular: false, motivoConsulta: await this.alcance.motivoDeConsulta(usuario, r.sector?.nombre ?? 'este sector', 'esta reunión') },
     };
+  }
+
+  /**
+   * Reemplaza el conjunto de ajustes vinculados. Solo entran ajustes ABIERTOS de una carrera del sector de la
+   * reunión, sobre carreras que el usuario puede modificar, y que no estén ya en otra reunión. Quitar deja el
+   * vínculo en nulo: no se borra nada. La base sigue siendo la autoridad final ante una carrera.
+   */
+  async reemplazarVinculos(usuario: UsuarioAutenticado, id: string, registroIds: string[]): Promise<DetalleReunion> {
+    const reunion = await this.prisma.reunion.findUnique({ where: { id }, select: { sectorId: true, sector: { select: { nombre: true } } } });
+    if (reunion === null) throw new NotFoundException(MENSAJE_NO_ENCONTRADA);
+    if (reunion.sectorId === null) throw new ConflictException(MENSAJE_SIN_SECTOR);
+    if (!(await this.alcance.puedeCrearEnSector(usuario, reunion.sectorId))) {
+      throw new ForbiddenException(await this.alcance.motivoDeConsulta(usuario, reunion.sector?.nombre ?? 'este sector', 'esta reunión'));
+    }
+
+    const ids = [...new Set(registroIds)];
+    const [elegidos, actuales] = await Promise.all([
+      ids.length === 0
+        ? []
+        : this.prisma.registro.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, correlativo: true, estado: true, reunionId: true, carreraId: true, carrera: { select: { nombre: true, sectorId: true } } },
+          }),
+      this.prisma.registro.findMany({ where: { reunionId: id }, select: { id: true, correlativo: true, estado: true } }),
+    ]);
+    if (elegidos.length !== ids.length) throw this.error400([{ campo: 'registroIds', mensaje: SIN_AJUSTES }]);
+
+    // Solo se validan los vínculos nuevos: un ajuste ya vinculado que después se cerró conserva su vínculo intacto.
+    const nuevos = elegidos.filter((r) => r.reunionId !== id);
+    const deOtroSector = nuevos.filter((r) => r.carrera.sectorId !== reunion.sectorId);
+    if (deOtroSector.length > 0) {
+      throw this.error400([{ campo: 'registroIds', mensaje: `Estos ajustes no pertenecen al sector de la reunión: ${correlativos(deOtroSector)}.` }]);
+    }
+    const noAbiertos = nuevos.filter((r) => r.estado !== 'ABIERTO');
+    if (noAbiertos.length > 0) {
+      throw this.error400([{ campo: 'registroIds', mensaje: `Estos ajustes están cerrados o anulados y no admiten cambios: ${correlativos(noAbiertos)}.` }]);
+    }
+    const yaVinculados = nuevos.filter((r) => r.reunionId !== null);
+    if (yaVinculados.length > 0) {
+      throw this.error400([{ campo: 'registroIds', mensaje: `Estos ajustes ya están vinculados a otra reunión: ${correlativos(yaVinculados)}.` }]);
+    }
+    for (const r of nuevos) {
+      if (!(await this.alcance.puedeModificarCarrera(usuario, r.carreraId))) {
+        throw new ForbiddenException(await this.alcance.motivoDeConsulta(usuario, r.carrera.nombre, 'este ajuste'));
+      }
+    }
+
+    const quitados = actuales.filter((a) => !ids.includes(a.id));
+    const quitadosNoAbiertos = quitados.filter((a) => a.estado !== 'ABIERTO');
+    if (quitadosNoAbiertos.length > 0) {
+      throw new ConflictException(`Estos ajustes están cerrados o anulados y no se pueden desvincular: ${correlativos(quitadosNoAbiertos)}.`);
+    }
+
+    // Solo se tocan las filas que cambian: actualizar un registro cerrado, aunque sea para dejarlo igual,
+    // dispara `proteger_registro()` y devolvería un 409 por un vínculo que nadie pidió mover.
+    const operaciones = [];
+    if (quitados.length > 0) {
+      operaciones.push(this.prisma.registro.updateMany({ where: { id: { in: quitados.map((a) => a.id) } }, data: { reunionId: null } }));
+    }
+    if (nuevos.length > 0) {
+      // `reunionId: null` en el filtro: si otra petición lo vinculó mientras tanto, no se le quita.
+      operaciones.push(this.prisma.registro.updateMany({ where: { id: { in: nuevos.map((r) => r.id) }, reunionId: null }, data: { reunionId: id } }));
+    }
+    if (operaciones.length > 0) await this.prisma.$transaction(operaciones);
+    return this.detalle(usuario, id);
   }
 
   private error400(errores: ErrorValidacion[]): BadRequestException {
