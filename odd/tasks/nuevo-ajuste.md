@@ -84,14 +84,14 @@ Ambas propuestas son las de menor riesgo y las que no destruyen datos en producc
 ## Tasks
 
 - **T1 (S2).** ✅ `0dcf7cd` — Catálogos `procedencia_informacion` y `tipo_modificacion`: modelos Prisma, migración con los `GRANT` del patrón existente (INSERT/UPDATE, sin DELETE), semilla con los valores de arriba y exposición en `GET /api/catalogos`. Verificado: BD 26/26, API 322/322, Web 173/173, lint y typecheck en 0; `ipss_api` puede SELECT/INSERT/UPDATE y DELETE responde `42501` en ambas tablas.
-- **T2 (S2).** `Registro`: columnas `procedencia_id`, `tipo_modificacion_id`, `retroalimentacion VARCHAR(1000)`, `incorporacion BOOLEAN`, `resumen_ajuste VARCHAR(300)`, `fecha_solicitud`, `fecha_aplicacion`. Migración con relleno desde `canal` (a través de `sesion`) y desde `nivel_impacto` para no dejar nulos.
-- **T3 (S2, S5).** API: DTO y validación (límites 1000/300, incorporación booleana, fechas), creación y edición, listado con las nuevas columnas y filtro por procedencia.
-- **T4 (S1, S2).** Web: formulario «Nuevo Ajuste» con los nueve campos y los límites de longitud.
-- **T5 (S5).** Web: listado de Registros con las columnas renombradas.
-- **T6 (S3, S4).** Web y API del panel: filtro «Procedencia de la información» y gráfico «Ajustes por año».
-- **T7 (S5).** Exportación `.xlsx`: columnas nuevas.
-- **T8.** Semilla y datos de ejemplo coherentes con el modelo nuevo.
-- **T9.** Documentación: `docs/contexto-proyecto.md` y el `CLAUDE.md` si nombran canal o nivel de impacto.
+- **T2 (S2).** ✅ `324c62b` — `Registro`: columnas `procedencia_id`, `tipo_modificacion_id`, `retroalimentacion VARCHAR(1000)`, `incorporacion BOOLEAN`, `resumen_ajuste VARCHAR(300)`, `fecha_solicitud`, `fecha_aplicacion`. Migración `20261210130000_ajuste_campos` con relleno desde `canal` (a través de `sesion`) y de la fecha de sesión para no dejar nulos. `sesion_id` pasa a nulable, `nivel_impacto` con `DEFAULT 'ASIGNATURA'`, `fecha_comprometida` nulable y se elimina `registro_fecha_efectiva_solo_cerrado`. Los canales históricos se copian a `procedencia_informacion` como filas inactivas.
+- **T3 (S2, S5).** ✅ `324c62b` — API: `POST /api/ajustes` con el DTO validado (límites 1000/300, incorporación booleana, fechas), edición acotada a retroalimentación/resumen/incorporación, listado con `fechaSolicitud`, `asignatura`, `procedencia`, `tipoModificacion` y filtros por procedencia y tipo.
+- **T4 (S1, S2).** ✅ `0ee464f` — Web: formulario «Nuevo ajuste» en `/ajustes/nuevo` con los nueve campos, los límites y la fecha de aplicación opcional.
+- **T5 (S5).** ✅ `0ee464f` — Web: listado de Registros con N°, fecha de solicitud, carrera, asignatura, procedencia de la información, tipo de modificación y estado.
+- **T6 (S3, S4).** ✅ `324c62b` (API) + `0ee464f` (web) — Panel: filtro «Procedencia de la información», gráfico «Ajustes por año» con la tarjeta «Histórico por año», desgloses por procedencia y tipo de modificación, y «últimos ajustes» en lugar de «últimas sesiones».
+- **T7 (S5).** ✅ `324c62b` — Exportación `.xlsx`: columnas nuevas y sin `nivel de impacto`.
+- **T8.** ✅ `324c62b` — Semilla y datos de ejemplo coherentes con el modelo nuevo (`sembrar-registros.ts`).
+- **T9.** ✅ — Documentación: `docs/contexto-proyecto.md` actualizado al modelo de ajuste.
 
 Cada tarea entra con sus pruebas y su documentación en la misma unidad de commit. Los límites de 1000 y 300 caracteres se validan en Zod (web), en el DTO (API) y en la base.
 
@@ -118,3 +118,6 @@ Cada tarea entra con sus pruebas y su documentación en la misma unidad de commi
 **L3** — Verificación de contexto (10-12-2026): no existe en el repositorio ninguna lista de procedencia ni de tipo de modificación; los únicos catálogos cargados por Excel son `Sectores`, `Carreras`, `Asignaturas` y `Canales` (`apps/api/src/cli/cargar-catalogos.ts`). El modelo actual está en `apps/api/prisma/schema.prisma` (`Sesion.canalId`, `Registro.nivelImpacto`, `VersionMalla`). El formulario actual está en `apps/web/src/sesiones/esquema.ts` y `PaginaNuevaSesion.tsx`; el listado en `apps/web/src/registros/PaginaRegistros.tsx`; el panel en `apps/web/src/panel/PaginaPanel.tsx` (ya calcula `porAnio` además de `porMes`).
 
 **L4** — T1 implementada y verificada (10-12-2026). Rama `feat/nuevo-ajuste` creada desde `main` (`b0e4c5d`). Catálogos en tablas editables, no enums: `procedencia_informacion` y `tipo_modificacion` con `id`, `nombre` único y `activo`; migración `20261210120000_catalogos_ajuste` con `GRANT INSERT, UPDATE` (el `SELECT` viene del privilegio por defecto del rol migrador). Semilla idempotente por `upsert`. `GET /api/catalogos` devuelve `procedencias` y `tiposModificacion` activos en orden alfabético. Evidencia: `npm test` → BD 26/26, API 322/322 (una prueba nueva), Web 173/173; `npm run lint` y `npm run typecheck` en 0. Comprobado contra la base de pruebas que `ipss_api` puede SELECT/INSERT/UPDATE y que DELETE falla con `42501` en ambas tablas. Commit `0dcf7cd`.
+
+**L5** — T2–T9 implementadas y verificadas (10-12-2026). Dos unidades de trabajo sobre `feat/nuevo-ajuste`:
+`324c62b` (API, shared y migración) y `0ee464f` (web). Evidencia final del árbol completo: `npm test` → BD 26/26, API 321/321, Web 177/177; `npm run lint` y `npm run typecheck` en 0 para los cuatro workspaces. Se eliminó el módulo `sesiones` de la API y el directorio `apps/web/src/sesiones`; el histórico conserva sus filas y los canales se backfillean a `procedencia_informacion` como filas inactivas. Supuestos registrados en `docs/contexto-proyecto.md`: `vencidos`/`enPlazo` solo cuentan ajustes históricos con `fechaComprometida`; un ajuste nuevo nace `ABIERTO` aunque traiga fecha de aplicación; «Nombre Asignatura» sale del catálogo de asignaturas (`tipo = ASIGNATURA`) de la carrera elegida; se eliminó la restricción `registro_fecha_efectiva_solo_cerrado`; el filtro por `nivel` desaparece del listado y de la exportación (lo reemplaza `tipoModificacion`).
