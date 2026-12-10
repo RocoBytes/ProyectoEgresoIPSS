@@ -1,7 +1,7 @@
 # Reuniones con participantes estructurados
 
 Ubicación: `odd/tasks/reuniones-participantes.md` · Espejo en Engram: `odd/reuniones-participantes/tasks`
-Rama: `feat/reuniones-participantes` · Entrega: **`single-pr` con `size:exception`** (elegida por el usuario el 10-12-2026)
+Rama: `feat/reuniones-participantes` · Entrega: **`single-pr` con `size:exception`** (elegida por el usuario el 10-12-2026) · PR [#12](https://github.com/RocoBytes/ProyectoEgresoIPSS/pull/12) contra `main`, con los nueve commits `bfe6479`…`e51fc97`
 Pruebas: `npm test` (BD + API + web), `npm run lint`, `npm run typecheck`, `npm run e2e`
 
 ## Specs
@@ -130,3 +130,5 @@ Alcance aprobado en la conversación: participantes como foto por reunión (sin 
 **L8** — T7 (10-12-2026). El diálogo no distingue en la lista qué ajustes abiertos del sector ya pertenecen a otra reunión: la API no lo expone en `FilaRegistro` y agregar un endpoint de candidatos estaba fuera de alcance (S5). Se resuelve con el error de la API, que nombra los correlativos rechazados, y el diálogo queda abierto con el mensaje. Lo ya vinculado a esta reunión llega seleccionado, así que guardar sin tocar nada conserva los vínculos (y los de ajustes que después se cerraron, que no se pueden desvincular). La paginación del diálogo se resuelve con el mismo `GET /api/registros` y la búsqueda se aplica al enviar el formulario, no en cada tecla.
 
 **L9** — T9 (10-12-2026). La documentación deja de decir que la reunión solo existe para el histórico: ahora describe la reunión como registro propio con participantes estructurados y acta, y el vínculo con ajustes abiertos de su sector, incluida la regla de que un ajuste cerrado conserva el vínculo pero no se desvincula. El e2e crea su propio ajuste antes de la reunión porque la prueba 2 cierra el registro abierto más reciente de Tecnologías; el candidato se elige buscando por folio en el diálogo, que es la forma más estable de apuntar a una fila concreta.
+
+**L10** — Entrega (10-12-2026). El usuario autorizó el push y el PR único. La rama se publicó (`git push -u origin feat/reuniones-participantes`) y el PR [#12](https://github.com/RocoBytes/ProyectoEgresoIPSS/pull/12) se abrió contra `main` con la etiqueta `size:exception` y el desglose por commit. El merge queda a decisión del usuario. El PR describe por qué no se rebanó en slices independientes: el renombrado de tabla, las dos migraciones y el vínculo no se pueden probar ni revertir por separado.
