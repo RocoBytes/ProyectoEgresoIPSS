@@ -1,4 +1,4 @@
-import type { NuevaReunion, RespuestaReunionCreada } from '@ipss/shared';
+import type { DetalleReunion, NuevaReunion, RespuestaListadoReuniones, RespuestaReunionCreada } from '@ipss/shared';
 import { solicitarJson } from '../api/cliente';
 
 /**
@@ -12,3 +12,11 @@ export function crearReunion(datos: NuevaReunion, acta: File, fotos: File[] = []
   for (const foto of fotos) formulario.append('fotos', foto);
   return solicitarJson<RespuestaReunionCreada>('/api/reuniones', { metodo: 'POST', formulario });
 }
+
+export const listarReuniones = (pagina: number) => solicitarJson<RespuestaListadoReuniones>(`/api/reuniones?pagina=${String(pagina)}`);
+
+export const obtenerReunion = (id: string) => solicitarJson<DetalleReunion>(`/api/reuniones/${id}`);
+
+/** Reemplaza el conjunto completo de ajustes vinculados; el mismo PATCH agrega y quita. */
+export const reemplazarVinculos = (id: string, registroIds: string[]) =>
+  solicitarJson<DetalleReunion>(`/api/reuniones/${id}/vinculos`, { metodo: 'PATCH', cuerpo: { registroIds } });
