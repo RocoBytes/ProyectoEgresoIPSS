@@ -95,6 +95,14 @@ Ambas propuestas son las de menor riesgo y las que no destruyen datos en producc
 
 Cada tarea entra con sus pruebas y su documentación en la misma unidad de commit. Los límites de 1000 y 300 caracteres se validan en Zod (web), en el DTO (API) y en la base.
 
+## Entrega
+
+Estrategia: **`single-pr` con `size:exception`** (elegida por el usuario el 10-12-2026). Un PR de `feat/nuevo-ajuste` a `main`.
+
+Motivo del exceso: la rama suma 5331 líneas autoradas en 6 commits. Los dos commits grandes son unidades coherentes —`324c62b` (API, shared, migración y sus pruebas: 2169 líneas) y `0ee464f` (web con sus pruebas: 2847 líneas)—. Partirlos obligaría a separar las pruebas del código que verifican, que es justo lo que la política de slices prohíbe; por eso se acepta la excepción en vez de fabricar cortes artificiales.
+
+Revisión nativa: no ejecutable sobre este candidato (`lens_context_budget_exceeded`: 5331 líneas y 77 archivos superan el presupuesto de contexto del lente; START no creó autoridad y no hay nada que abandonar). La prueba de esta entrega es la verificación independiente (S1–S5) más las suites completas. Push, PR y merge siguen siendo decisiones del usuario.
+
 ## Log
 
 **L1** — Pedido original, textual:
