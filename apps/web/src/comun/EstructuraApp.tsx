@@ -18,6 +18,7 @@ function elementosDe(usuario: UsuarioActual): Elemento[] {
     // Aseguramiento de la Calidad solo consulta: no ve el atajo para crear.
     ...(usuario.puedeCrear ? [{ ruta: '/ajustes/nuevo', etiqueta: 'Nuevo ajuste', icono: 'nueva' } as const] : []),
     { ruta: '/registros', etiqueta: 'Registros', icono: 'registros' },
+    { ruta: '/reuniones', etiqueta: 'Reuniones', icono: 'reuniones' },
     { ruta: '/mallas', etiqueta: 'Mallas', icono: 'mallas' },
   ];
 }

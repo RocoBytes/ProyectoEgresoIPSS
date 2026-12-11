@@ -11,6 +11,7 @@ import { etiquetaNivel } from '../comun/niveles';
 import { Boton } from '../comun/ui/Boton';
 import { cn } from '../comun/ui/cn';
 import { Folio, Pill, Tarjeta } from '../comun/ui/Marcas';
+import { ETIQUETAS_VINCULO } from '../reuniones/vinculos';
 import { obtenerDetalle } from './api';
 import { DialogoAnular } from './DialogoAnular';
 import { DialogoCerrar } from './DialogoCerrar';
@@ -125,29 +126,52 @@ function Contenido({ r }: { r: DetalleRegistro }) {
               {r.estado === 'ANULADO' && <Dato t="Motivo de anulación">{r.motivoAnulacion}</Dato>}
             </dl>
           </Tarjeta>
-          {r.sesion !== null && (
+          {r.reunion !== null && (
             <Tarjeta>
-              <h2 className="mb-3 text-base font-bold text-navy">Sesión de origen</h2>
+              <h2 className="mb-3 text-base font-bold text-navy">Reunión de origen</h2>
               <dl>
-                <Dato t="Instancia">{r.sesion.instancia}</Dato>
-                <Dato t="Canal">{r.sesion.canal}</Dato>
-                <Dato t="Fecha">{fechaTexto(r.sesion.fecha)}</Dato>
-                <Dato t="Participantes">
-                  {r.sesion.participantes.map((p) => (
-                    <span key={p} className="block">
-                      {p}
-                    </span>
-                  ))}
-                </Dato>
+                <Dato t="Instancia">{r.reunion.instancia}</Dato>
+                <Dato t="Canal">{r.reunion.canal}</Dato>
+                <Dato t="Fecha">{fechaTexto(r.reunion.fecha)}</Dato>
+                {r.reunion.participantesEstructurados.length > 0 && (
+                  <Dato t="Participantes">
+                    <ul className="grid gap-1.5 text-[13px]">
+                      {r.reunion.participantesEstructurados.map((p) => {
+                        const detalle = [p.profesion, p.cargo, p.organizacion].filter((v) => v !== null && v !== '').join(' · ');
+                        return (
+                          <li key={p.id} className="[overflow-wrap:anywhere]">
+                            <b className="text-navy">{p.nombre}</b>
+                            <span className="text-texto-2"> · {ETIQUETAS_VINCULO[p.tipoVinculo]}</span>
+                            {detalle !== '' && <span className="block text-xs text-texto-2">{detalle}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Dato>
+                )}
+                {r.reunion.participantes.length > 0 && (
+                  <Dato t="Participantes del histórico">
+                    <ul className="grid gap-0.5 text-[13px]">
+                      {r.reunion.participantes.map((p, i) => (
+                        <li key={`${p}-${String(i)}`} className="[overflow-wrap:anywhere]">
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </Dato>
+                )}
+                {r.reunion.participantesEstructurados.length === 0 && r.reunion.participantes.length === 0 && (
+                  <Dato t="Participantes">Sin participantes registrados.</Dato>
+                )}
                 <Dato t="Evidencia de origen">
                   <ul className="grid gap-1.5">
-                    {r.sesion.evidencias.acta !== null && <FilaDescarga e={r.sesion.evidencias.acta} />}
-                    {r.sesion.evidencias.fotos.map((f) => (
+                    {r.reunion.evidencias.acta !== null && <FilaDescarga e={r.reunion.evidencias.acta} />}
+                    {r.reunion.evidencias.fotos.map((f) => (
                       <FilaDescarga key={f.id} e={f} />
                     ))}
                   </ul>
-                  {r.sesion.evidencias.acta !== null && (
-                    <span className="font-mono text-xs text-texto-2">SHA-256 del acta {r.sesion.evidencias.acta.sha256.slice(0, 24)}…</span>
+                  {r.reunion.evidencias.acta !== null && (
+                    <span className="font-mono text-xs text-texto-2">SHA-256 del acta {r.reunion.evidencias.acta.sha256.slice(0, 24)}…</span>
                   )}
                 </Dato>
               </dl>
@@ -171,7 +195,7 @@ function Contenido({ r }: { r: DetalleRegistro }) {
           </Tarjeta>
           {r.otrosRegistros.length > 0 && (
             <Tarjeta>
-              <h2 className="mb-3 text-base font-bold text-navy">Otros registros de la sesión</h2>
+              <h2 className="mb-3 text-base font-bold text-navy">Otros registros de la reunión</h2>
               <ul className="grid gap-2">
                 {r.otrosRegistros.map((o) => (
                   <li key={o.id}>

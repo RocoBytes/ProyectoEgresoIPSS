@@ -6,12 +6,12 @@ import { aFechaBd } from '../comun/fecha-texto';
 import { SUBDIRECTORIO_ENTRANTES, DiscoLocal } from '../evidencias/disco-local';
 import { sha256DeArchivo } from '../evidencias/validador-archivos';
 import type { PrismaClient } from '../generated/prisma/client';
-import { MALLAS_EJEMPLO, SESIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from './datos-sesiones-ejemplo';
+import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from './datos-reuniones-ejemplo';
 
 export interface ResumenRegistros {
   usuariosInactivos: number;
   mallas: number;
-  sesiones: number;
+  reuniones: number;
   registros: number;
 }
 
@@ -38,13 +38,13 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
   await mkdir(entrantes, { recursive: true });
 
   // Los archivos de relleno pasan por el almacenamiento real: mismo camino que una subida (UUID, SHA-256 verificable).
-  const guardar = async (nombre: string, usuarioId: string, sesionId: string | null): Promise<string> => {
+  const guardar = async (nombre: string, usuarioId: string, reunionId: string | null): Promise<string> => {
     const { mime, contenido } = rellenoDe(nombre);
     const temporal = join(entrantes, randomUUID());
     await writeFile(temporal, contenido);
     const sha256 = await sha256DeArchivo(temporal);
     const ruta = await almacenamiento.incorporar(temporal);
-    const fila = await prisma.evidencia.create({ data: { sesionId, nombreOriginal: nombre, mime, tamano: contenido.length, sha256, ruta, subidoPor: usuarioId }, select: { id: true } });
+    const fila = await prisma.evidencia.create({ data: { reunionId, nombreOriginal: nombre, mime, tamano: contenido.length, sha256, ruta, subidoPor: usuarioId }, select: { id: true } });
     return fila.id;
   };
 
@@ -92,24 +92,24 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
     return fila.id;
   };
 
-  let sesiones = 0;
+  let reuniones = 0;
   let registros = 0;
-  for (const s of SESIONES_EJEMPLO) {
+  for (const s of REUNIONES_EJEMPLO) {
     // Idempotencia: una sesión con la misma fecha e instancia ya está sembrada.
-    if ((await prisma.sesion.count({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia } })) > 0) continue;
+    if ((await prisma.reunion.count({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia } })) > 0) continue;
     const canal = await prisma.canal.findUniqueOrThrow({ where: { nombre: s.canal }, select: { id: true } });
     const procedenciaId = await procedenciaDe(s.canal);
     const autor = usuarioId(s.creadoPor);
-    const sesion = await prisma.sesion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, participantes: s.participantes, creadoPor: autor }, select: { id: true } });
-    await guardar(s.acta, autor, sesion.id);
-    for (const foto of s.fotos) await guardar(foto, autor, sesion.id);
-    sesiones += 1;
+    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, participantes: s.participantes, creadoPor: autor }, select: { id: true } });
+    await guardar(s.acta, autor, reunion.id);
+    for (const foto of s.fotos) await guardar(foto, autor, reunion.id);
+    reuniones += 1;
     for (const r of s.registros) {
       const carrera = carreraId(r.carrera);
       const asignatura = r.nivel === 'MALLA' || r.objeto === undefined ? null : await prisma.asignatura.findFirstOrThrow({ where: { carreraId: carrera, nombre: r.objeto, tipo: r.nivel === 'MODULO' ? 'MODULO' : 'ASIGNATURA' }, select: { id: true } });
       const malla = r.nivel === 'MALLA' ? await prisma.versionMalla.findUniqueOrThrow({ where: { carreraId_anio: { carreraId: carrera, anio: Number(r.objeto) } }, select: { id: true } }) : null;
       const creado = await prisma.registro.create({
-        data: { sesionId: sesion.id, carreraId: carrera, nivelImpacto: r.nivel, asignaturaId: asignatura?.id ?? null, versionMallaId: malla?.id ?? null, recurso: r.recurso ?? null, procedenciaId, retroalimentacion: r.descripcion, fechaSolicitud: aFechaBd(s.fecha), fechaComprometida: aFechaBd(r.comprometida), actualizadoPor: autor },
+        data: { reunionId: reunion.id, carreraId: carrera, nivelImpacto: r.nivel, asignaturaId: asignatura?.id ?? null, versionMallaId: malla?.id ?? null, recurso: r.recurso ?? null, procedenciaId, retroalimentacion: r.descripcion, fechaSolicitud: aFechaBd(s.fecha), fechaComprometida: aFechaBd(r.comprometida), actualizadoPor: autor },
         select: { id: true },
       });
       registros += 1;
@@ -121,5 +121,5 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
       }
     }
   }
-  return { usuariosInactivos, mallas, sesiones, registros };
+  return { usuariosInactivos, mallas, reuniones, registros };
 }

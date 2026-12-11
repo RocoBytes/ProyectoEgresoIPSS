@@ -5,7 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { ContrasenasService } from '../src/acceso/contrasenas.service';
 import { CARRERAS_EJEMPLO, CLAVE_EJEMPLO, USUARIOS_EJEMPLO } from '../src/cli/datos-ejemplo';
-import { MALLAS_EJEMPLO, SESIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from '../src/cli/datos-sesiones-ejemplo';
+import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from '../src/cli/datos-reuniones-ejemplo';
 import { sembrar } from '../src/cli/semilla';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { URL_API, conMigrador } from './ayudas/acceso';
@@ -34,29 +34,29 @@ describe('semilla de desarrollo (contra la base de pruebas, como ipss_api)', () 
     await rm(directorio, { recursive: true, force: true });
   });
 
-  it('siembra las 11 sesiones, los 19 registros y las 10 mallas del prototipo una sola vez', async () => {
+  it('siembra las 11 reuniones, los 19 registros y las 10 mallas del prototipo una sola vez', async () => {
     const primera = await sembrar(prisma);
     const segunda = await sembrar(prisma);
-    expect(SESIONES_EJEMPLO).toHaveLength(11);
-    expect(SESIONES_EJEMPLO.reduce((n, x) => n + x.registros.length, 0)).toBe(19);
+    expect(REUNIONES_EJEMPLO).toHaveLength(11);
+    expect(REUNIONES_EJEMPLO.reduce((n, x) => n + x.registros.length, 0)).toBe(19);
     expect(MALLAS_EJEMPLO).toHaveLength(10);
     // Si otra suite ya sembró esta base, la primera corrida no agrega nada; en ambos casos la segunda no cambia nada.
-    expect(segunda.datosDelPrototipo).toEqual({ usuariosInactivos: 0, mallas: 0, sesiones: 0, registros: 0 });
-    expect([0, 11]).toContain(primera.datosDelPrototipo.sesiones);
+    expect(segunda.datosDelPrototipo).toEqual({ usuariosInactivos: 0, mallas: 0, reuniones: 0, registros: 0 });
+    expect([0, 11]).toContain(primera.datosDelPrototipo.reuniones);
     await conMigrador(async (c) => {
-      const instancias = SESIONES_EJEMPLO.map((x) => x.instancia);
-      const r = await c.query<{ sesiones: string; registros: string; cerrados: string; anulados: string }>(
-        `SELECT count(DISTINCT s.id) AS sesiones, count(r.id) AS registros,
+      const instancias = REUNIONES_EJEMPLO.map((x) => x.instancia);
+      const r = await c.query<{ reuniones: string; registros: string; cerrados: string; anulados: string }>(
+        `SELECT count(DISTINCT s.id) AS reuniones, count(r.id) AS registros,
                 count(r.id) FILTER (WHERE r.estado = 'CERRADO') AS cerrados, count(r.id) FILTER (WHERE r.estado = 'ANULADO') AS anulados
-           FROM sesion s JOIN registro r ON r.sesion_id = s.id WHERE s.instancia = ANY($1)`, [instancias]);
-      expect(r.rows[0]).toEqual({ sesiones: '11', registros: '19', cerrados: '9', anulados: '1' });
+           FROM reunion s JOIN registro r ON r.reunion_id = s.id WHERE s.instancia = ANY($1)`, [instancias]);
+      expect(r.rows[0]).toEqual({ reuniones: '11', registros: '19', cerrados: '9', anulados: '1' });
       const inactivos = await c.query<{ activo: boolean }>('SELECT activo FROM usuario WHERE correo = ANY($1)', [USUARIOS_INACTIVOS_EJEMPLO.map((u) => u.correo)]);
       expect(inactivos.rows).toHaveLength(2);
       expect(inactivos.rows.every((u) => !u.activo)).toBe(true);
       const mallas = await c.query<{ n: string }>("SELECT count(*) AS n FROM version_malla WHERE vigente_desde IS NOT NULL AND carrera_id IN (SELECT id FROM carrera WHERE nombre = ANY($1))", [MALLAS_EJEMPLO.map((m) => m.carrera)]);
       expect(Number(mallas.rows[0]?.n)).toBeGreaterThanOrEqual(10);
     });
-    if (primera.datosDelPrototipo.sesiones === 11) expect((await readdir(directorio)).filter((n) => n !== '.entrantes').length).toBeGreaterThan(30);
+    if (primera.datosDelPrototipo.reuniones === 11) expect((await readdir(directorio)).filter((n) => n !== '.entrantes').length).toBeGreaterThan(30);
   });
 
   it('cargada dos veces, la segunda no cambia ninguna tabla', async () => {

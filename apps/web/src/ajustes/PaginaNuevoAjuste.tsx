@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useForm, useWatch, type Control, type FieldErrors } from 'react-hook-form';
+import { useForm, useWatch, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -9,6 +9,7 @@ import { ErrorApi } from '../api/cliente';
 import { obtenerCatalogos, obtenerObjetos } from '../catalogos/api';
 import { Aviso } from '../comun/Aviso';
 import { EnConstruccion } from '../comun/EnConstruccion';
+import { aplanarErroresDeFormulario } from '../comun/errores-formulario';
 import { fechaTexto, hoyEnSantiago } from '../comun/fecha-texto';
 import { Icono } from '../comun/Icono';
 import { Boton } from '../comun/ui/Boton';
@@ -22,18 +23,6 @@ import {
   MINIMO_RETROALIMENTACION,
   type AjusteForm,
 } from './esquema';
-
-/** Entradas del resumen de errores: ruta del campo y mensaje. */
-function aplanar(errores: FieldErrors, ruta = ''): Array<[string, string]> {
-  const salida: Array<[string, string]> = [];
-  for (const [clave, valor] of Object.entries(errores)) {
-    if (typeof valor !== 'object' || valor === null) continue;
-    const camino = ruta === '' ? clave : `${ruta}.${clave}`;
-    if ('message' in valor && typeof valor.message === 'string') salida.push([camino, valor.message]);
-    else salida.push(...aplanar(valor as FieldErrors, camino));
-  }
-  return salida;
-}
 
 const mensajeDe = (e: { message?: string } | undefined) => e?.message;
 
@@ -242,7 +231,7 @@ function FormularioAjuste({ usuario, catalogos }: { usuario: UsuarioActual; cata
     })(evento);
   };
 
-  const lista = aplanar(formState.errors);
+  const lista = aplanarErroresDeFormulario(formState.errors);
   const asignaturas = objetos.data?.asignaturas ?? [];
 
   return (

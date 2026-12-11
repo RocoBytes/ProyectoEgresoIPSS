@@ -34,11 +34,3 @@ export interface AjusteCreado {
 export interface RespuestaAjusteCreado {
   ajuste: AjusteCreado;
 }
-
-export interface EvidenciaResumen {
-  id: string;
-  nombreOriginal: string;
-  mime: string;
-  tamano: number;
-  sha256: string;
-}

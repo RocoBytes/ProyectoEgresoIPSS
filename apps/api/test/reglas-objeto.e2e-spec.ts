@@ -6,18 +6,18 @@ import { type Escenario, crearEscenario } from './ayudas/escenario';
 describe('reglas del objeto según el nivel (CHECK y trigger)', () => {
   let e: Escenario;
   let cliente: Client;
-  let sesionId: string;
+  let reunionId: string;
 
   beforeAll(async () => {
     e = await crearEscenario();
-    sesionId = await conMigrador(async (c) => (await c.query<{ id: string }>("INSERT INTO sesion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-01-10', 'Comité', '{a}', $2) RETURNING id", [e.canal, e.sectorial.id])).rows[0]?.id ?? '');
+    reunionId = await conMigrador(async (c) => (await c.query<{ id: string }>("INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2026-01-10', 'Comité', '{a}', $2) RETURNING id", [e.canal, e.sectorial.id])).rows[0]?.id ?? '');
     cliente = new Client({ connectionString: URL_API });
     await cliente.connect();
   });
   afterAll(() => cliente.end());
 
   const insertar = (carrera: string, nivel: string, asignatura?: string | null, malla?: string | null, recurso?: string | null) =>
-    cliente.query("INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, $3, $4, $5, $6, 'Descripción de prueba suficiente', '2026-01-10', '2026-06-01', $7)", [sesionId, carrera, nivel, asignatura, malla, recurso, e.sectorial.id]);
+    cliente.query("INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por) VALUES ($1, $2, $3, $4, $5, $6, 'Descripción de prueba suficiente', '2026-01-10', '2026-06-01', $7)", [reunionId, carrera, nivel, asignatura, malla, recurso, e.sectorial.id]);
 
   it.each([
     ['RECURSO', () => [e.asignaturaA, null, 'Guía']],

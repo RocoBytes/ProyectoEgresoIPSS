@@ -62,7 +62,7 @@ export class CierreAnulacionService {
       incorporada = ruta;
       const comentario = datos.comentario === undefined || datos.comentario === '' ? null : datos.comentario;
       return await this.prisma.$transaction(async (tx) => {
-        // Evidencia de cierre: no pertenece a una sesión (sesion_id nulo).
+        // Evidencia de cierre: no pertenece a una reunión (reunion_id nulo).
         const evidencia = await tx.evidencia.create({
           data: { nombreOriginal: validada.nombreOriginal, mime: validada.mime, tamano: validada.tamano, sha256: validada.sha256, ruta, subidoPor: usuario.id },
           select: { id: true },

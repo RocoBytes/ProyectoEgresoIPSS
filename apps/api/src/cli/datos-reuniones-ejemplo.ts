@@ -1,6 +1,6 @@
 import type { NivelImpacto } from '@ipss/shared';
 
-// Sesiones, registros y mallas del prototipo v4 (función `semilla()`). Son ficticios.
+// Reuniones, registros y mallas del prototipo v4 (función `semilla()`). Son ficticios.
 // Los correlativos saldrán R-AAAA-NNN con el año en curso: el trigger de la base usa el año actual
 // y la semilla no puede (ni debe) falsear la numeración.
 
@@ -25,7 +25,7 @@ export interface RegistroEjemplo {
   fin?: FinRegistro;
 }
 
-export interface SesionEjemplo {
+export interface ReunionEjemplo {
   canal: string;
   fecha: string;
   instancia: string;
@@ -65,7 +65,7 @@ export const USUARIOS_INACTIVOS_EJEMPLO = [
   { nombre: rodrigo, correo: 'rodrigo.vera@instituto.example', rol: 'DIRECTOR_CARRERA' as const, sectores: [] as string[], carreras: [iae, con, log] },
 ];
 
-export const SESIONES_EJEMPLO: readonly SesionEjemplo[] = [
+export const REUNIONES_EJEMPLO: readonly ReunionEjemplo[] = [
   { canal: 'Comité sectorial', fecha: '2025-04-16', instancia: 'Comité sectorial de Tecnologías, primera sesión 2025', participantes: ['Carla Fuentes (Directora Sectorial)', 'Dos representantes de empresas de software'], creadoPor: carla, acta: 'Acta comité sectorial 16-04-2025.pdf', fotos: [], registros: [
     { carrera: inf, nivel: 'ASIGNATURA', objeto: 'Programación Orientada a Objetos', descripcion: 'Las empresas piden reforzar pruebas unitarias dentro de la asignatura y no solo en el último semestre.', comprometida: '2025-08-15', fin: { efectiva: '2025-08-04', por: matias, archivo: 'Programa POO 2025-2.pdf' } },
     { carrera: cib, nivel: 'ASIGNATURA', objeto: 'Redes y Conectividad', descripcion: 'Actualizar los laboratorios de enrutamiento a equipos virtualizados.', comprometida: '2025-08-01', fin: { efectiva: '2025-07-28', por: carla, archivo: 'Programa Redes y Conectividad 2025-2.pdf' } },

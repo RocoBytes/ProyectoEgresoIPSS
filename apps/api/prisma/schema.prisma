@@ -47,6 +47,7 @@ model Sector {
   nombre   String          @unique
   carreras Carrera[]
   usuarios UsuarioSector[]
+  reuniones Reunion[]
 
   @@map("sector")
 }
@@ -83,7 +84,7 @@ model Canal {
   id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   nombre   String   @unique
   activo   Boolean  @default(true)
-  sesiones Sesion[]
+  reuniones Reunion[]
 
   @@map("canal")
 }
@@ -138,7 +139,7 @@ model Usuario {
   sectores              UsuarioSector[]
   carreras              UsuarioCarrera[]
   refreshTokens         RefreshToken[]
-  sesionesCreadas       Sesion[]
+  reunionesCreadas      Reunion[]
   evidenciasSubidas     Evidencia[]
   registrosActualizados Registro[]
   historialEstados      HistorialEstado[]
@@ -183,25 +184,58 @@ model RefreshToken {
   @@map("refresh_token")
 }
 
-model Sesion {
+/// Reunión donde se recogió la evidencia de origen (acta y fotos) de uno o más ajustes.
+/// «Sesión» quedó reservado para la sesión de autenticación.
+model Reunion {
   id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sectorId      String?     @map("sector_id") @db.Uuid
   canalId       String      @map("canal_id") @db.Uuid
   fecha         DateTime    @db.Date
   instancia     String
+  /// Lista de textos del histórico; los participantes nuevos viven en `participantesEstructurados`.
   participantes String[]
   creadoPor     String      @map("creado_por") @db.Uuid
   creadoEn      DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  sector        Sector?     @relation(fields: [sectorId], references: [id])
   canal         Canal       @relation(fields: [canalId], references: [id])
   creador       Usuario     @relation(fields: [creadoPor], references: [id])
   registros     Registro[]
   evidencias    Evidencia[]
+  participantesEstructurados Participante[]
 
-  @@map("sesion")
+  @@index([sectorId])
+  @@map("reunion")
+}
+
+enum TipoVinculo {
+  ACADEMICO
+  EMPLEADOR
+  EGRESADO
+  COLEGIO_PROFESIONAL
+  OTRO
+
+  @@map("tipo_vinculo")
+}
+
+/// Foto de un participante en una reunión concreta: no hay directorio de personas ni identidad entre reuniones.
+model Participante {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reunionId    String      @map("reunion_id") @db.Uuid
+  nombre       String
+  profesion    String?
+  cargo        String?
+  organizacion String?
+  tipoVinculo  TipoVinculo @map("tipo_vinculo")
+  orden        Int         @default(0)
+  reunion      Reunion     @relation(fields: [reunionId], references: [id], onDelete: Cascade)
+
+  @@index([reunionId])
+  @@map("participante")
 }
 
 model Evidencia {
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sesionId       String?       @map("sesion_id") @db.Uuid
+  reunionId      String?       @map("reunion_id") @db.Uuid
   nombreOriginal String        @map("nombre_original")
   mime           String
   tamano         Int
@@ -209,18 +243,18 @@ model Evidencia {
   ruta           String
   subidoPor      String        @map("subido_por") @db.Uuid
   creadoEn       DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
-  sesion         Sesion?       @relation(fields: [sesionId], references: [id])
+  reunion        Reunion?      @relation(fields: [reunionId], references: [id])
   subidaPor      Usuario       @relation(fields: [subidoPor], references: [id])
   cierres        Registro[]    @relation("EvidenciaCierre")
   versionMalla   VersionMalla?
 
-  @@index([sesionId])
+  @@index([reunionId])
   @@map("evidencia")
 }
 
 model Registro {
   id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sesionId           String?           @map("sesion_id") @db.Uuid
+  reunionId          String?           @map("reunion_id") @db.Uuid
   carreraId          String            @map("carrera_id") @db.Uuid
   nivelImpacto       NivelImpacto      @default(ASIGNATURA) @map("nivel_impacto")
   asignaturaId       String?           @map("asignatura_id") @db.Uuid
@@ -245,7 +279,7 @@ model Registro {
   motivoAnulacion    String?           @map("motivo_anulacion")
   actualizadoPor     String            @map("actualizado_por") @db.Uuid
   creadoEn           DateTime          @default(now()) @map("creado_en") @db.Timestamptz(3)
-  sesion             Sesion?           @relation(fields: [sesionId], references: [id], onDelete: Restrict)
+  reunion            Reunion?          @relation(fields: [reunionId], references: [id], onDelete: Restrict)
   carrera            Carrera           @relation(fields: [carreraId], references: [id])
   asignatura         Asignatura?       @relation(fields: [asignaturaId], references: [id])
   versionMalla       VersionMalla?     @relation(fields: [versionMallaId], references: [id])
@@ -257,7 +291,7 @@ model Registro {
   historialCambios   HistorialCambio[]
 
   @@unique([anio, numero])
-  @@index([sesionId])
+  @@index([reunionId])
   @@index([carreraId])
   @@index([procedenciaId])
   @@index([tipoModificacionId])

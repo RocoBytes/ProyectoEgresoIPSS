@@ -7,7 +7,7 @@ import { type Escenario, cookiesDeUsuario, crearEscenario, llamar, sumarDias } f
 const DESC = 'Descripción de prueba con más de veinte caracteres';
 
 interface OpcionesRegistro {
-  sesion?: string | null;
+  reunion?: string | null;
   carrera: string;
   nivel: string;
   asignatura?: string | null;
@@ -30,18 +30,18 @@ describe('registros: listado, años, detalle y edición', () => {
   let cCar: Record<string, string>;
   let cCal: Record<string, string>;
   const ids: Record<string, string> = {};
-  let sesionId: string;
-  let sesion2: string;
+  let reunionId: string;
+  let reunion2: string;
   let unico: string;
 
-  const sesion = (fecha: string, instancia: string) =>
-    conMigrador(async (c) => (await c.query<{ id: string }>("INSERT INTO sesion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, $2, $3, ARRAY['Ana','Luis'], $4) RETURNING id", [e.canal, fecha, instancia, e.sectorial.id])).rows[0]?.id ?? '');
+  const reunion = (fecha: string, instancia: string) =>
+    conMigrador(async (c) => (await c.query<{ id: string }>("INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, $2, $3, ARRAY['Ana','Luis'], $4) RETURNING id", [e.canal, fecha, instancia, e.sectorial.id])).rows[0]?.id ?? '');
   const reg = (o: OpcionesRegistro) =>
     conMigrador(async (c) => (await c.query<{ id: string }>(
-      `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion,
+      `INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, retroalimentacion,
                              fecha_solicitud, fecha_comprometida, procedencia_id, tipo_modificacion_id, incorporacion, resumen_ajuste, actualizado_por)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
-      [o.sesion ?? null, o.carrera, o.nivel, o.asignatura ?? null, o.malla ?? null, o.recurso ?? null, o.retro,
+      [o.reunion ?? null, o.carrera, o.nivel, o.asignatura ?? null, o.malla ?? null, o.recurso ?? null, o.retro,
         o.fechaSolicitud, o.comprometida ?? null, o.procedencia ?? null, o.tipo ?? null, o.incorporacion ?? null, o.resumen ?? null, e.sectorial.id],
     )).rows[0]?.id ?? '');
   const listar = async (q: string, cookies = cCal) => (await llamar<RespuestaListadoRegistros>(ap.url, 'GET', `/api/registros?${q}`, { cookies })).cuerpo;
@@ -53,16 +53,16 @@ describe('registros: listado, años, detalle y edición', () => {
     hoy = hoyEnSantiago(ap.reloj);
     [cSec, cCar, cCal] = await Promise.all([cookiesDeUsuario(ap, e.sectorial), cookiesDeUsuario(ap, e.directorCarrera), cookiesDeUsuario(ap, e.calidad)]);
     unico = `Zq${randomUUID().slice(0, 6)}`;
-    sesionId = await sesion('2025-03-10', `Comité ${unico}`);
-    sesion2 = await sesion('2026-05-20', 'Consejo de empresas');
-    ids['vencido'] = await reg({ sesion: sesionId, carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `${DESC} ${unico}`, fechaSolicitud: '2025-03-10', comprometida: sumarDias(hoy, -1), procedencia: e.procedencia });
-    ids['hoy'] = await reg({ sesion: sesionId, carrera: e.carreraA, nivel: 'RECURSO', asignatura: e.asignaturaA, recurso: `Guía ${unico}`, retro: DESC, fechaSolicitud: '2025-03-10', comprometida: hoy, procedencia: e.procedencia });
-    ids['malla'] = await reg({ sesion: sesion2, carrera: e.carreraA, nivel: 'MALLA', malla: e.mallaA, retro: 'Detalle 100% literal_', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
-    ids['literal'] = await reg({ sesion: sesion2, carrera: e.carreraA2, nivel: 'PERFIL_INGRESO', retro: 'Ruta C:\\datos\\x con guion_bajo literal', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
-    ids['otra'] = await reg({ sesion: sesion2, carrera: e.carreraB, nivel: 'PERFIL_EGRESO', retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
-    ids['cerrado'] = await reg({ sesion: sesion2, carrera: e.carreraA, nivel: 'MODULO', asignatura: e.moduloA, retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, -20) });
-    // Un ajuste nuevo: sin sesión, sin fecha comprometida, con procedencia y tipo.
-    ids['sinSesion'] = await reg({ carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `Ajuste sin sesión ${unico}`, fechaSolicitud: hoy, procedencia: e.procedencia, tipo: e.tipoModificacion, incorporacion: true, resumen: 'Resumen del ajuste nuevo' });
+    reunionId = await reunion('2025-03-10', `Comité ${unico}`);
+    reunion2 = await reunion('2026-05-20', 'Consejo de empresas');
+    ids['vencido'] = await reg({ reunion: reunionId, carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `${DESC} ${unico}`, fechaSolicitud: '2025-03-10', comprometida: sumarDias(hoy, -1), procedencia: e.procedencia });
+    ids['hoy'] = await reg({ reunion: reunionId, carrera: e.carreraA, nivel: 'RECURSO', asignatura: e.asignaturaA, recurso: `Guía ${unico}`, retro: DESC, fechaSolicitud: '2025-03-10', comprometida: hoy, procedencia: e.procedencia });
+    ids['malla'] = await reg({ reunion: reunion2, carrera: e.carreraA, nivel: 'MALLA', malla: e.mallaA, retro: 'Detalle 100% literal_', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['literal'] = await reg({ reunion: reunion2, carrera: e.carreraA2, nivel: 'PERFIL_INGRESO', retro: 'Ruta C:\\datos\\x con guion_bajo literal', fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['otra'] = await reg({ reunion: reunion2, carrera: e.carreraB, nivel: 'PERFIL_EGRESO', retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, 10) });
+    ids['cerrado'] = await reg({ reunion: reunion2, carrera: e.carreraA, nivel: 'MODULO', asignatura: e.moduloA, retro: DESC, fechaSolicitud: '2026-05-20', comprometida: sumarDias(hoy, -20) });
+    // Un ajuste nuevo: sin reunión, sin fecha comprometida, con procedencia y tipo.
+    ids['sinReunion'] = await reg({ carrera: e.carreraA, nivel: 'ASIGNATURA', asignatura: e.asignaturaA, retro: `Ajuste sin reunión ${unico}`, fechaSolicitud: hoy, procedencia: e.procedencia, tipo: e.tipoModificacion, incorporacion: true, resumen: 'Resumen del ajuste nuevo' });
     await conMigrador(async (c) => {
       const ev = (await c.query<{ id: string }>("INSERT INTO evidencia (nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ('c.pdf','application/pdf',1,$1,$2,$3) RETURNING id", ['0'.repeat(64), randomUUID(), e.sectorial.id])).rows[0]?.id;
       await c.query("UPDATE registro SET estado='CERRADO', fecha_aplicacion=$2, evidencia_cierre_id=$3 WHERE id=$1", [ids['cerrado'], hoy, ev]);
@@ -75,20 +75,20 @@ describe('registros: listado, años, detalle y edición', () => {
   it('filtra por carrera, sector, asignatura, procedencia, tipo y año de la fecha de solicitud', async () => {
     expect((await listar(filtroCarrera())).total).toBe(5);
     expect(idsDe(await listar(`sectorId=${e.sectorB}`))).toEqual([ids['otra']]);
-    expect(idsDe(await listar(`${filtroCarrera()}&asignaturaId=${e.asignaturaA}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinSesion']].sort());
-    expect(idsDe(await listar(`procedenciaId=${e.procedencia}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinSesion']].sort());
-    expect(idsDe(await listar(`tipoModificacionId=${e.tipoModificacion}`))).toEqual([ids['sinSesion']]);
+    expect(idsDe(await listar(`${filtroCarrera()}&asignaturaId=${e.asignaturaA}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinReunion']].sort());
+    expect(idsDe(await listar(`procedenciaId=${e.procedencia}`)).sort()).toEqual([ids['vencido'], ids['hoy'], ids['sinReunion']].sort());
+    expect(idsDe(await listar(`tipoModificacionId=${e.tipoModificacion}`))).toEqual([ids['sinReunion']]);
     expect((await listar(`${filtroCarrera()}&anio=2025`)).total).toBe(2);
-    expect(idsDe(await listar(`${filtroCarrera()}&anio=2026`)).sort()).toEqual([ids['malla'], ids['cerrado'], ids['sinSesion']].sort());
+    expect(idsDe(await listar(`${filtroCarrera()}&anio=2026`)).sort()).toEqual([ids['malla'], ids['cerrado'], ids['sinReunion']].sort());
   });
 
   it('estado: VENCIDO es abierto con fecha comprometida anterior a hoy; ABIERTO incluye vencidos y sin fecha', async () => {
     expect(idsDe(await listar(`${filtroCarrera()}&estado=VENCIDO`))).toEqual([ids['vencido']]);
     const abiertos = await listar(`${filtroCarrera()}&estado=ABIERTO`);
-    expect(idsDe(abiertos).sort()).toEqual([ids['vencido'], ids['hoy'], ids['malla'], ids['sinSesion']].sort());
+    expect(idsDe(abiertos).sort()).toEqual([ids['vencido'], ids['hoy'], ids['malla'], ids['sinReunion']].sort());
     expect(abiertos.filas.find((f) => f.id === ids['hoy'])?.vencido).toBe(false);
     expect(abiertos.filas.find((f) => f.id === ids['vencido'])?.vencido).toBe(true);
-    expect(abiertos.filas.find((f) => f.id === ids['sinSesion'])?.vencido).toBe(false);
+    expect(abiertos.filas.find((f) => f.id === ids['sinReunion'])?.vencido).toBe(false);
     expect(idsDe(await listar(`${filtroCarrera()}&estado=CERRADO`))).toEqual([ids['cerrado']]);
     expect((await listar(`${filtroCarrera()}&estado=ANULADO`)).total).toBe(0);
     // El reloj manda: un día después, el que vencía hoy ya está vencido.
@@ -107,7 +107,7 @@ describe('registros: listado, años, detalle y edición', () => {
 
   it('búsqueda sin distinguir mayúsculas en cada campo y con % y _ literales', async () => {
     const q = (t: string) => listar(`${filtroCarrera()}&q=${encodeURIComponent(t)}`).then(idsDe);
-    expect(await q(unico.toLowerCase())).toEqual(expect.arrayContaining([ids['vencido'], ids['hoy'], ids['sinSesion']])); // retroalimentación y recurso
+    expect(await q(unico.toLowerCase())).toEqual(expect.arrayContaining([ids['vencido'], ids['hoy'], ids['sinReunion']])); // retroalimentación y recurso
     expect(await q('bases de datos')).toEqual(expect.arrayContaining([ids['vencido']])); // asignatura
     expect(await q('carrera a')).toHaveLength(5); // carrera
     expect(await q('R-')).toHaveLength(5); // correlativo
@@ -165,23 +165,23 @@ describe('registros: listado, años, detalle y edición', () => {
   });
 
   describe('detalle', () => {
-    it('trae sesión, otros registros, permisos y el historial con la edición', async () => {
+    it('trae reunión, otros registros, permisos y el historial con la edición', async () => {
       expect((await llamar(ap.url, 'PATCH', `/api/registros/${ids['hoy']}`, { cookies: cSec, json: { retroalimentacion: 'Nueva descripción con más de veinte letras' } })).estado).toBe(200);
       const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['hoy']}`, { cookies: cSec });
       expect(r.estado).toBe(200);
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- los asimétricos de Jest devuelven any
-      expect(r.cuerpo).toMatchObject({ estado: 'ABIERTO', vencido: false, objeto: expect.stringMatching(/ · Guía /), fechaAplicacion: null, procedencia: expect.stringContaining('Procedencia') as string, permisos: { puedeModificar: true }, sesion: { fecha: '2025-03-10', participantes: ['Ana', 'Luis'], creadoPor: e.sectorial.nombre } });
-      expect(r.cuerpo.sesion?.evidencias).toEqual({ acta: null, fotos: [] });
+      expect(r.cuerpo).toMatchObject({ estado: 'ABIERTO', vencido: false, objeto: expect.stringMatching(/ · Guía /), fechaAplicacion: null, procedencia: expect.stringContaining('Procedencia') as string, permisos: { puedeModificar: true }, reunion: { fecha: '2025-03-10', participantes: ['Ana', 'Luis'], creadoPor: e.sectorial.nombre } });
+      expect(r.cuerpo.reunion?.evidencias).toEqual({ acta: null, fotos: [] });
       expect(r.cuerpo.otrosRegistros.map((o) => o.id)).toEqual([ids['vencido']]);
       expect(r.cuerpo.historial.map((h) => h.tipo)).toEqual(['EDICION', 'CREACION']);
       expect(r.cuerpo.historial[0]?.cambios).toEqual({ retroalimentacion: { antes: DESC, despues: 'Nueva descripción con más de veinte letras' } });
     });
 
-    it('un ajuste nuevo no tiene sesión ni otros registros, y sí procedencia, tipo, resumen e incorporación', async () => {
-      const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['sinSesion']}`, { cookies: cSec });
+    it('un ajuste nuevo no tiene reunión ni otros registros, y sí procedencia, tipo, resumen e incorporación', async () => {
+      const r = await llamar<DetalleRegistro>(ap.url, 'GET', `/api/registros/${ids['sinReunion']}`, { cookies: cSec });
       expect(r.estado).toBe(200);
       expect(r.cuerpo).toMatchObject({
-        sesion: null, otrosRegistros: [], fechaComprometida: null, fechaAplicacion: null,
+        reunion: null, otrosRegistros: [], fechaComprometida: null, fechaAplicacion: null,
         resumenAjuste: 'Resumen del ajuste nuevo', incorporacion: true,
         procedencia: expect.stringContaining('Procedencia') as string,
         tipoModificacion: expect.stringContaining('Tipo') as string,

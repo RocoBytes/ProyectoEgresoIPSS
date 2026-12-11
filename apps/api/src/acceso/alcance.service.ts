@@ -11,7 +11,7 @@ const porNombre = (a: ReferenciaNombrada, b: ReferenciaNombrada): number => a.no
 
 /**
  * Decide qué carreras puede modificar cada rol (ADR 0002). Lo usa /yo y lo usarán los módulos
- * de sesiones y registros; ver una carrera es otra cosa y no se limita aquí.
+ * de reuniones y registros; ver una carrera es otra cosa y no se limita aquí.
  */
 @Injectable()
 export class AlcanceService {
@@ -29,6 +29,21 @@ export class AlcanceService {
         return (await this.prisma.carrera.count({ where: { id: carreraId, sector: { usuarios: { some: { usuarioId: usuario.id } } } } })) > 0;
       case 'DIRECTOR_CARRERA':
         return (await this.prisma.usuarioCarrera.count({ where: { usuarioId: usuario.id, carreraId } })) > 0;
+      case 'ASEGURAMIENTO_CALIDAD':
+        return false;
+    }
+  }
+
+  /**
+   * Dirección Sectorial: los sectores que tiene asignados. Dirección de Carrera: los sectores donde tiene
+   * alguna carrera. Calidad: ninguno. Es la regla para crear una reunión y para vincularle ajustes.
+   */
+  async puedeCrearEnSector(usuario: UsuarioAutenticado, sectorId: string): Promise<boolean> {
+    switch (usuario.rol) {
+      case 'DIRECTOR_SECTORIAL':
+        return (await this.prisma.usuarioSector.count({ where: { usuarioId: usuario.id, sectorId } })) > 0;
+      case 'DIRECTOR_CARRERA':
+        return (await this.prisma.carrera.count({ where: { sectorId, usuarios: { some: { usuarioId: usuario.id } } } })) > 0;
       case 'ASEGURAMIENTO_CALIDAD':
         return false;
     }

@@ -181,7 +181,7 @@ export class ReportesService {
       FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
            LEFT JOIN asignatura a ON a.id = r.asignatura_id
            LEFT JOIN procedencia_informacion pi ON pi.id = r.procedencia_id
-           LEFT JOIN sesion s ON s.id = r.sesion_id
+           LEFT JOIN reunion s ON s.id = r.reunion_id
            LEFT JOIN canal cn ON cn.id = s.canal_id
       WHERE TRUE ${alcance} ${delAnio}
       ORDER BY r.fecha_solicitud DESC, r.creado_en DESC, r.id DESC
