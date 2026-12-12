@@ -2,7 +2,7 @@
 # Se construye desde la raíz del repositorio: docker build -f apps/api/Dockerfile .
 
 # ---- Construcción: compila TypeScript y genera el cliente de Prisma ----
-FROM node:26.13.1-alpine AS construccion
+FROM node:26.14.0-alpine AS construccion
 WORKDIR /app
 
 # Primero solo los manifiestos: mientras no cambien las dependencias, `npm ci` sale de la caché de capas.
@@ -21,7 +21,7 @@ WORKDIR /app/apps/api
 RUN npm run generar && npx tsc -p tsconfig.build.json
 
 # ---- Ejecución: solo dependencias de producción ----
-FROM node:26.13.1-alpine AS ejecucion
+FROM node:26.14.0-alpine AS ejecucion
 ENV NODE_ENV=production
 WORKDIR /app
 
