@@ -1,7 +1,7 @@
 # Se construye desde la raíz del repositorio: docker build -f apps/web/Dockerfile .
 
 # ---- Construcción: Vite genera los archivos estáticos ----
-FROM node:26.13.1-alpine AS construccion
+FROM node:26.14.0-alpine AS construccion
 WORKDIR /app
 # Primero solo los manifiestos, para aprovechar la caché de capas.
 COPY package.json package-lock.json .npmrc ./
