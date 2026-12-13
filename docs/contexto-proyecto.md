@@ -55,7 +55,7 @@ Fuera de su alcance, un director ve el registro en modo consulta con el motivo a
 - RF-05 Un ajuste por asignatura y carrera, siempre sobre una asignatura del catálogo de la carrera.
 - RF-06 Versiones de malla por carrera, con año y fecha de vigencia.
 - RF-07 Indicadores del año: total, abiertos, cerrados y carreras con ajustes.
-- RF-08 Distribuciones por procedencia de la información, tipo de modificación, sector, carrera y año, y últimos ajustes.
+- RF-08 Distribuciones por procedencia de la información, tipo de modificación, sector, carrera y año, participantes de las reuniones de origen por tipo de vínculo, y últimos ajustes.
 - RF-09 Listado con filtros combinables por año, sector, carrera, asignatura, procedencia, tipo de modificación y estado.
 - RF-10 Exportación a Excel de exactamente las filas del listado filtrado.
 - RF-11 Ficha del ajuste con sus datos, la evidencia de cierre, el historial y, si es histórico, los demás ajustes de su reunión.
@@ -104,6 +104,7 @@ Panel:
 - Los desgloses por procedencia de la información, tipo de modificación, sector y carrera son clicables.
 - Con un sector elegido, el desglose por sector pasa a ser por carrera.
 - Un clic en un gráfico abre el listado con los filtros del panel más la dimensión elegida.
+- «Participantes de las reuniones de origen» muestra quién está detrás de los ajustes filtrados: los participantes estructurados de sus reuniones de origen por tipo de vínculo, de mayor a menor. Cada reunión cuenta una vez aunque haya originado varios ajustes, y las reuniones del histórico, con participantes en texto libre, se informan aparte como «sin clasificar». Responde a lo que planteó el cliente el 10-12-2026: la mayoría de un comité sectorial suele venir del sector productivo, y conviene ver cuánto aportan los profesionales externos y los académicos. No es clicable, porque el listado no filtra por vínculo.
 
 Listado: 10 filas por página, búsqueda por número, asignatura o texto, y el estado admite el valor «Abierto y vencido».
 

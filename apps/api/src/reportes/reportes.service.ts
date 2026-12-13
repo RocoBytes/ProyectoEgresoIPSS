@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ConteoPorEstado, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, RespuestaPanel } from '@ipss/shared';
+import type { ConteoPorEstado, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, PanelVinculo, RespuestaPanel, TipoVinculo } from '@ipss/shared';
 import { porNombre } from '../catalogos/catalogos.service';
 import { hoyEnSantiago } from '../comun/fecha-texto';
 import { RELOJ, type Reloj } from '../comun/reloj';
@@ -36,12 +36,13 @@ export class ReportesService {
     const alcance = Prisma.sql`${filtros.sectorId === undefined ? Prisma.empty : Prisma.sql`AND ca.sector_id = ${filtros.sectorId}::uuid`} ${filtros.carreraId === undefined ? Prisma.empty : Prisma.sql`AND ca.id = ${filtros.carreraId}::uuid`} ${filtros.procedenciaId === undefined ? Prisma.empty : Prisma.sql`AND r.procedencia_id = ${filtros.procedenciaId}::uuid`}`;
     const delAnio = Prisma.sql`AND EXTRACT(YEAR FROM r.fecha_solicitud)::int = ${anio}::int`;
 
-    const [mensual, cifras, procedencias, tipos, grupos, ajustes, carrerasEnAlcance] = await Promise.all([
+    const [mensual, cifras, procedencias, tipos, grupos, vinculos, ajustes, carrerasEnAlcance] = await Promise.all([
       this.mensual(alcance),
       this.cifras(alcance, delAnio, hoy),
       this.porProcedencia(alcance, delAnio),
       this.porTipoModificacion(alcance, delAnio),
       this.porGrupo(alcance, delAnio, filtros.sectorId !== undefined),
+      this.porVinculo(alcance, delAnio),
       this.ultimosAjustes(alcance, delAnio),
       this.prisma.carrera.count({ where: { ...(filtros.sectorId === undefined ? {} : { sectorId: filtros.sectorId }), ...(filtros.carreraId === undefined ? {} : { id: filtros.carreraId }) } }),
     ]);
@@ -88,6 +89,8 @@ export class ReportesService {
       porProcedencia: procedencias,
       porTipoModificacion: tipos,
       porGrupo: grupos,
+      porVinculo: vinculos.porVinculo,
+      reunionesSinClasificar: vinculos.sinClasificar,
       ultimosAjustes: ajustes,
     };
   }
@@ -172,6 +175,28 @@ export class ReportesService {
     }
     // Mismo orden que GET /api/catalogos, en JS y no en la base.
     return [...grupos.values()].sort(porNombre);
+  }
+
+  /**
+   * Quién está detrás de los ajustes filtrados: los participantes de sus reuniones de origen, por vínculo.
+   * La reunión se toma una sola vez aunque haya originado varios ajustes, para no multiplicar a las personas.
+   */
+  private async porVinculo(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<{ porVinculo: PanelVinculo[]; sinClasificar: number }> {
+    const origen = Prisma.sql`
+      SELECT DISTINCT r.reunion_id FROM registro r JOIN carrera ca ON ca.id = r.carrera_id
+      WHERE r.reunion_id IS NOT NULL ${alcance} ${delAnio}`;
+    const [filas, sinClasificar] = await Promise.all([
+      // Un enum de PostgreSQL ordena por su declaración: los empates quedan en un orden fijo.
+      this.prisma.$queryRaw<Array<{ tipo: TipoVinculo; n: number }>>`
+        SELECT p.tipo_vinculo::text AS tipo, count(*)::int AS n
+        FROM participante p JOIN (${origen}) o ON o.reunion_id = p.reunion_id
+        GROUP BY p.tipo_vinculo
+        ORDER BY n DESC, p.tipo_vinculo`,
+      this.prisma.$queryRaw<Array<{ n: number }>>`
+        SELECT count(*)::int AS n FROM (${origen}) o
+        WHERE NOT EXISTS (SELECT 1 FROM participante p WHERE p.reunion_id = o.reunion_id)`,
+    ]);
+    return { porVinculo: filas.map((f) => ({ tipoVinculo: f.tipo, total: f.n })), sinClasificar: sinClasificar[0]?.n ?? 0 };
   }
 
   private async ultimosAjustes(alcance: Prisma.Sql, delAnio: Prisma.Sql): Promise<PanelAjuste[]> {

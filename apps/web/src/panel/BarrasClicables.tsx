@@ -13,13 +13,16 @@ export interface FilaBarra {
 
 interface Props {
   filas: FilaBarra[];
-  alElegir: (clave: string) => void;
+  /** Sin él las filas solo informan: no se dibujan como botones que no llevan a ninguna parte. */
+  alElegir?: (clave: string) => void;
   vacio: ReactNode;
 }
 
+const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items-center gap-3 rounded-xs p-2 text-left';
+
 /**
- * Barras horizontales como botones HTML: el ancho es proporcional al mayor valor y el clic filtra el listado.
- * Se evita dibujarlas con Recharts porque así el teclado y los lectores de pantalla las tratan como botones.
+ * Barras horizontales en HTML: el ancho es proporcional al mayor valor. Con `alElegir` cada barra es un botón
+ * y el clic filtra el listado; se evita Recharts porque así el teclado y los lectores de pantalla las tratan como botones.
  */
 export function BarrasClicables({ filas, alElegir, vacio }: Props) {
   if (filas.length === 0) return <p className="text-texto-2">{vacio}</p>;
@@ -28,32 +31,46 @@ export function BarrasClicables({ filas, alElegir, vacio }: Props) {
     <ul className="grid gap-0.5">
       {filas.map((f) => (
         <li key={f.clave}>
-          <button
-            type="button"
-            title={f.detalle}
-            onClick={() => {
-              alElegir(f.clave);
-            }}
-            className="grid w-full cursor-pointer grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items-center gap-3 rounded-xs p-2 text-left hover:bg-superficie-2"
-          >
-            <span className="text-[13px] [overflow-wrap:anywhere]">{f.nombre}</span>
-            <span aria-hidden="true" className={cn('block h-2.5 rounded-r-[5px]', f.segmentos === undefined && 'bg-neutro-fondo')}>
-              {f.segmentos === undefined ? (
-                <span className="block h-2.5 min-w-1 rounded-r-[5px] bg-azul" style={{ width: `${String((f.total / maximo) * 100)}%` }} />
-              ) : (
-                <span className="flex h-2.5 gap-0.5" style={{ width: `${String((f.total / maximo) * 100)}%` }}>
-                  {f.segmentos
-                    .filter((s) => s.valor > 0)
-                    .map((s) => (
-                      <span key={s.color} className="block min-w-1 first:rounded-l-[5px] last:rounded-r-[5px]" style={{ flex: s.valor, background: s.color }} />
-                    ))}
-                </span>
-              )}
-            </span>
-            <b className="text-right text-navy tabular-nums">{f.total}</b>
-          </button>
+          {alElegir === undefined ? (
+            <div title={f.detalle} className={FILA}>
+              <Contenido fila={f} maximo={maximo} />
+            </div>
+          ) : (
+            <button
+              type="button"
+              title={f.detalle}
+              onClick={() => {
+                alElegir(f.clave);
+              }}
+              className={cn(FILA, 'cursor-pointer hover:bg-superficie-2')}
+            >
+              <Contenido fila={f} maximo={maximo} />
+            </button>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function Contenido({ fila: f, maximo }: { fila: FilaBarra; maximo: number }) {
+  return (
+    <>
+      <span className="text-[13px] [overflow-wrap:anywhere]">{f.nombre}</span>
+      <span aria-hidden="true" className={cn('block h-2.5 rounded-r-[5px]', f.segmentos === undefined && 'bg-neutro-fondo')}>
+        {f.segmentos === undefined ? (
+          <span className="block h-2.5 min-w-1 rounded-r-[5px] bg-azul" style={{ width: `${String((f.total / maximo) * 100)}%` }} />
+        ) : (
+          <span className="flex h-2.5 gap-0.5" style={{ width: `${String((f.total / maximo) * 100)}%` }}>
+            {f.segmentos
+              .filter((s) => s.valor > 0)
+              .map((s) => (
+                <span key={s.color} className="block min-w-1 first:rounded-l-[5px] last:rounded-r-[5px]" style={{ flex: s.valor, background: s.color }} />
+              ))}
+          </span>
+        )}
+      </span>
+      <b className="text-right text-navy tabular-nums">{f.total}</b>
+    </>
   );
 }

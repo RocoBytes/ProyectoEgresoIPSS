@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RespuestaPanel } from '@ipss/shared';
+import type { RespuestaPanel, TipoVinculo } from '@ipss/shared';
 import { hoyEnSantiago } from '../src/comun/fecha-texto';
 import { type AppDePruebas, conMigrador, levantarApp } from './ayudas/acceso';
 import { type Escenario, cookiesDeUsuario, crearEscenario, llamar, sumarDias } from './ayudas/escenario';
@@ -38,6 +38,7 @@ describe('GET /api/reportes/panel', () => {
     aplicacion?: string | null;
     procedencia?: string | null;
     tipo?: string | null;
+    reunion?: string | null;
   }
   const registro = (o: Opciones): Promise<string> =>
     conMigrador(async (c) => {
@@ -45,15 +46,32 @@ describe('GET /api/reportes/panel', () => {
       const malla = o.nivel === 'MALLA' ? e.mallaB : null;
       const id = (await c.query<{ id: string }>(
         `INSERT INTO registro (carrera_id, nivel_impacto, asignatura_id, version_malla_id, retroalimentacion, fecha_solicitud,
-                               fecha_comprometida, procedencia_id, tipo_modificacion_id, actualizado_por)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-        [o.carrera, o.nivel, asig, malla, DESC, o.fechaSolicitud, o.comprometida ?? null, o.procedencia ?? null, o.tipo ?? null, e.sectorial.id],
+                               fecha_comprometida, procedencia_id, tipo_modificacion_id, reunion_id, actualizado_por)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [o.carrera, o.nivel, asig, malla, DESC, o.fechaSolicitud, o.comprometida ?? null, o.procedencia ?? null, o.tipo ?? null, o.reunion ?? null, e.sectorial.id],
       )).rows[0]?.id ?? '';
       if (o.estado === 'CERRADO') {
         const ev = (await c.query<{ id: string }>("INSERT INTO evidencia (nombre_original, mime, tamano, sha256, ruta, subido_por) VALUES ('c.pdf','application/pdf',1,$1,$2,$3) RETURNING id", ['0'.repeat(64), randomUUID(), e.sectorial.id])).rows[0]?.id;
         await c.query("UPDATE registro SET estado='CERRADO', fecha_aplicacion=$2, evidencia_cierre_id=$3 WHERE id=$1", [id, o.aplicacion ?? o.comprometida ?? o.fechaSolicitud, ev]);
       } else if (o.estado === 'ANULADO') {
         await c.query("UPDATE registro SET estado='ANULADO', motivo_anulacion='Duplicado de prueba' WHERE id=$1", [id]);
+      }
+      return id;
+    });
+
+  /** Reunión con participantes estructurados; sin vínculos, una reunión del histórico con participantes en texto libre. */
+  const reunion = (sectorId: string | null, vinculos: Array<[TipoVinculo, number]>): Promise<string> =>
+    conMigrador(async (c) => {
+      const id = (await c.query<{ id: string }>(
+        `INSERT INTO reunion (sector_id, canal_id, fecha, instancia, participantes, creado_por) VALUES ($1,$2,$3,'Reunión de prueba',$4,$5) RETURNING id`,
+        [sectorId, e.canal, `${ANIO}-01-05`, vinculos.length === 0 ? ['Dos representantes de empresas'] : null, e.sectorial.id],
+      )).rows[0]?.id ?? '';
+      let orden = 0;
+      for (const [tipo, cantidad] of vinculos) {
+        for (let i = 0; i < cantidad; i += 1) {
+          await c.query("INSERT INTO participante (reunion_id, nombre, cargo, organizacion, tipo_vinculo, orden) VALUES ($1,'Participante de prueba','Cargo','Organización',$2,$3)", [id, tipo, orden]);
+          orden += 1;
+        }
       }
       return id;
     });
@@ -76,23 +94,30 @@ describe('GET /api/reportes/panel', () => {
     tipoBeta = await catalogo('tipo_modificacion', `Beta tipo ${s}`);
     tipoAlfa = await catalogo('tipo_modificacion', `Alfa tipo ${s}`);
 
+    // Reuniones de origen: el comité da tres ajustes de la carrera A y sus participantes cuentan una sola vez.
+    const comite = await reunion(e.sectorA, [['EMPLEADOR', 4], ['ACADEMICO', 1], ['EGRESADO', 1]]);
+    const docentes = await reunion(e.sectorA, [['ACADEMICO', 2], ['OTRO', 1]]);
+    const historica = await reunion(null, []);
+    const colegio = await reunion(e.sectorB, [['COLEGIO_PROFESIONAL', 1]]);
+    const previa = await reunion(e.sectorA, [['EMPLEADOR', 1]]);
+
     // Sector A en 2042.
     const ene = `${ANIO}-01-10`;
-    r['vencido'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: ene, comprometida: sumarDias(hoy, -1), procedencia: procAlfa, tipo: tipoAlfa });
-    r['hoy'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: ene, comprometida: hoy, procedencia: procAlfa, tipo: tipoAlfa });
-    r['enPlazo'] = await registro({ carrera: e.carreraA2, nivel: 'PERFIL_INGRESO', estado: 'CERRADO', fechaSolicitud: ene, comprometida: `${ANIO}-02-01`, aplicacion: `${ANIO}-02-01`, procedencia: procAlfa, tipo: tipoAlfa });
+    r['vencido'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: ene, comprometida: sumarDias(hoy, -1), procedencia: procAlfa, tipo: tipoAlfa, reunion: comite });
+    r['hoy'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: ene, comprometida: hoy, procedencia: procAlfa, tipo: tipoAlfa, reunion: comite });
+    r['enPlazo'] = await registro({ carrera: e.carreraA2, nivel: 'PERFIL_INGRESO', estado: 'CERRADO', fechaSolicitud: ene, comprometida: `${ANIO}-02-01`, aplicacion: `${ANIO}-02-01`, procedencia: procAlfa, tipo: tipoAlfa, reunion: docentes });
     r['tarde'] = await registro({ carrera: e.carreraA, nivel: 'ASIGNATURA', estado: 'CERRADO', fechaSolicitud: ene, comprometida: `${ANIO}-01-20`, aplicacion: `${ANIO}-01-25`, procedencia: procAlfa, tipo: tipoAlfa });
-    r['anulado'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_INGRESO', estado: 'ANULADO', fechaSolicitud: ene, procedencia: procAlfa, tipo: tipoAlfa });
+    r['anulado'] = await registro({ carrera: e.carreraA, nivel: 'PERFIL_INGRESO', estado: 'ANULADO', fechaSolicitud: ene, procedencia: procAlfa, tipo: tipoAlfa, reunion: comite });
     for (const [i, mes] of ['04', '05', '06', '07', '08'].entries()) {
-      // La primera va por Beta; el resto por Alfa.
-      const id = await registro({ carrera: e.carreraA2, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${ANIO}-${mes}-01`, comprometida: sumarDias(hoy, 5), procedencia: i === 0 ? procBeta : procAlfa, tipo: tipoBeta });
+      // La primera va por Beta y nace de la reunión del histórico; el resto por Alfa.
+      const id = await registro({ carrera: e.carreraA2, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${ANIO}-${mes}-01`, comprometida: sumarDias(hoy, 5), procedencia: i === 0 ? procBeta : procAlfa, tipo: tipoBeta, reunion: i === 0 ? historica : null });
       if (i === 4) r['agosto'] = id;
     }
     // Sector B en 2042 y el año anterior.
-    await registro({ carrera: e.carreraB, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${ANIO}-03-05`, comprometida: sumarDias(hoy, 10), procedencia: procBeta, tipo: tipoBeta });
+    await registro({ carrera: e.carreraB, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${ANIO}-03-05`, comprometida: sumarDias(hoy, 10), procedencia: procBeta, tipo: tipoBeta, reunion: colegio });
     await registro({ carrera: e.carreraB, nivel: 'MALLA', estado: 'CERRADO', fechaSolicitud: `${ANIO}-03-05`, comprometida: `${ANIO}-04-01`, aplicacion: `${ANIO}-03-30`, procedencia: procBeta, tipo: tipoBeta });
     // El 31 de diciembre de 2041 pertenece a 2041 y a diciembre, aunque su correlativo sea del año en curso.
-    await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${PREVIO}-12-31`, comprometida: sumarDias(hoy, 1), procedencia: procAlfa, tipo: tipoAlfa });
+    await registro({ carrera: e.carreraA, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${PREVIO}-12-31`, comprometida: sumarDias(hoy, 1), procedencia: procAlfa, tipo: tipoAlfa, reunion: previa });
     await registro({ carrera: e.carreraA2, nivel: 'PERFIL_EGRESO', estado: 'ABIERTO', fechaSolicitud: `${PREVIO}-12-31`, comprometida: sumarDias(hoy, 1), procedencia: procAlfa, tipo: tipoAlfa });
   });
   afterAll(() => ap.app.close());
@@ -150,6 +175,31 @@ describe('GET /api/reportes/panel', () => {
     expect(sinSector.cuerpo.porGrupo.map((g) => [g.tipo, g.id, g.total])).toEqual([['SECTOR', e.sectorA, 6]]);
   });
 
+  it('porVinculo cuenta una vez a cada participante de las reuniones de origen, de mayor a menor', async () => {
+    const { cuerpo } = await panel(sector());
+    // El comité originó tres ajustes (uno anulado) y aun así sus cuatro empleadores cuentan cuatro.
+    expect(cuerpo.porVinculo.map((v) => [v.tipoVinculo, v.total])).toEqual([['EMPLEADOR', 4], ['ACADEMICO', 3], ['EGRESADO', 1], ['OTRO', 1]]);
+    expect(cuerpo.reunionesSinClasificar).toBe(1);
+  });
+
+  it('porVinculo sigue los filtros de carrera, procedencia, sector y año', async () => {
+    const soloA = (await panel(sector(`&carreraId=${e.carreraA}`))).cuerpo;
+    expect(soloA.porVinculo.map((v) => [v.tipoVinculo, v.total])).toEqual([['EMPLEADOR', 4], ['ACADEMICO', 1], ['EGRESADO', 1]]);
+    expect(soloA.reunionesSinClasificar).toBe(0);
+
+    // La única reunión detrás de Beta en el sector A es la del histórico: no clasifica a nadie.
+    const beta = (await panel(sector(`&procedenciaId=${procBeta}`))).cuerpo;
+    expect(beta.porVinculo).toEqual([]);
+    expect(beta.reunionesSinClasificar).toBe(1);
+
+    const sectorB = (await panel(`anio=${ANIO}&sectorId=${e.sectorB}`)).cuerpo;
+    expect(sectorB.porVinculo.map((v) => [v.tipoVinculo, v.total])).toEqual([['COLEGIO_PROFESIONAL', 1]]);
+
+    const previo = (await panel(sector('', PREVIO))).cuerpo;
+    expect(previo.porVinculo.map((v) => [v.tipoVinculo, v.total])).toEqual([['EMPLEADOR', 1]]);
+    expect(previo.reunionesSinClasificar).toBe(0);
+  });
+
   it('últimos ajustes: máximo 5, de la fecha de solicitud más reciente a la más antigua, con los filtros aplicados', async () => {
     const { cuerpo } = await panel(sector());
     expect(cuerpo.ultimosAjustes).toHaveLength(5);
@@ -174,7 +224,8 @@ describe('GET /api/reportes/panel', () => {
     });
     expect(cuerpo.porMes).toHaveLength(12);
     expect(cuerpo.porMes.every((m) => m.total === 0)).toBe(true);
-    expect([cuerpo.porProcedencia, cuerpo.porTipoModificacion, cuerpo.porGrupo, cuerpo.ultimosAjustes]).toEqual([[], [], [], []]);
+    expect([cuerpo.porProcedencia, cuerpo.porTipoModificacion, cuerpo.porGrupo, cuerpo.ultimosAjustes, cuerpo.porVinculo]).toEqual([[], [], [], [], []]);
+    expect(cuerpo.reunionesSinClasificar).toBe(0);
     // Sin ajustes en el año anterior ni en todo el sistema: «Primer año con ajustes».
     expect((await panel(sector('', 2040))).cuerpo.indicadores.totalAnioAnterior).toBeNull();
 
