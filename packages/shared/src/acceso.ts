@@ -50,6 +50,15 @@ export interface RespuestaCuentaBloqueada {
   idPeticion?: string;
 }
 
+/**
+ * Cuerpo de POST /api/acceso/cambiar-clave. Responde 204 sin cuerpo; los errores van por campo
+ * (400) y, con la cuenta bloqueada, igual que /ingresar (429).
+ */
+export interface CambioClave {
+  claveActual: string;
+  claveNueva: string;
+}
+
 /** Un campo de un cuerpo rechazado con 400; `campo` usa rutas con puntos para datos anidados. */
 export interface ErrorValidacion {
   campo: string;

@@ -11,6 +11,8 @@ export interface UsuarioAutenticado {
 declare module 'express-serve-static-core' {
   interface Request {
     usuario?: UsuarioAutenticado;
+    /** Familia de refresh tokens de la sesión que hace la petición (la claim `sid` del JWT). */
+    familiaSesion?: string;
   }
 }
 
@@ -20,4 +22,14 @@ export const UsuarioActual = createParamDecorator((_dato: unknown, contexto: Exe
   // Solo falta en una ruta @Publica, y ahí este decorador no tiene sentido: es un error de programación.
   if (usuario === undefined) throw new Error('@UsuarioActual() se usó en una ruta sin sesión');
   return usuario;
+});
+
+/**
+ * Entrega al handler la familia de la sesión actual. Va aparte de `UsuarioAutenticado` porque
+ * solo la necesita quien distingue esta sesión de las demás de la misma cuenta (cambiar la clave).
+ */
+export const FamiliaSesion = createParamDecorator((_dato: unknown, contexto: ExecutionContext): string => {
+  const familia = contexto.switchToHttp().getRequest<Request>().familiaSesion;
+  if (familia === undefined) throw new Error('@FamiliaSesion() se usó en una ruta sin sesión');
+  return familia;
 });

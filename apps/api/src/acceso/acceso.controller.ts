@@ -1,15 +1,17 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Inject, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, HttpStatus, Inject, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import type { RespuestaCredencialesIncorrectas, RespuestaCuentaBloqueada, UsuarioActual as PerfilUsuario } from '@ipss/shared';
+import type { RespuestaCredencialesIncorrectas, RespuestaCuentaBloqueada, RespuestaErrorValidacion, UsuarioActual as PerfilUsuario } from '@ipss/shared';
+import { MENSAJE_DATOS_INVALIDOS } from '../comun/errores-validacion';
 import { RELOJ, type Reloj } from '../comun/reloj';
 import { AccesoService, type CredencialesDeSesion } from './acceso.service';
 import { MENSAJE_SESION_INVALIDA } from './autenticacion.guard';
 import { COOKIE_RENOVACION, borrarCookies, fijarCookieAcceso, fijarCookieRenovacion } from './cookies';
+import { CambiarClaveDto, CLAVE_ACTUAL_INCORRECTA, CLAVE_NUEVA_IGUAL } from './dto/cambiar-clave.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { LimitePorIpGuard } from './limite-por-ip.guard';
 import { Publica, Roles, TODOS_LOS_ROLES } from './roles';
-import { UsuarioActual, type UsuarioAutenticado } from './usuario-autenticado';
+import { FamiliaSesion, UsuarioActual, type UsuarioAutenticado } from './usuario-autenticado';
 
 const LIMITE_POR_IP = 20;
 const VENTANA_POR_IP_MS = 15 * 60_000;
@@ -19,6 +21,12 @@ const LIMITE_SESION_POR_IP = 60;
 function cookieDeRenovacion(peticion: Request): string | undefined {
   const valor = (peticion.cookies as Record<string, unknown> | undefined)?.[COOKIE_RENOVACION];
   return typeof valor === 'string' ? valor : undefined;
+}
+
+/** 400 con un solo campo, en el formato del ValidationPipe; el filtro global agrega `idPeticion`. */
+function errorDeCampo(campo: string, mensaje: string): BadRequestException {
+  const cuerpo: RespuestaErrorValidacion = { statusCode: 400, message: MENSAJE_DATOS_INVALIDOS, errores: [{ campo, mensaje }] };
+  return new BadRequestException(cuerpo);
 }
 
 function fijarCookies(respuesta: Response, credenciales: CredencialesDeSesion): void {
@@ -53,16 +61,36 @@ export class AccesoController {
         };
         throw new UnauthorizedException(cuerpoError);
       }
-      case 'bloqueada': {
-        const segundos = Math.max(1, Math.ceil((resultado.bloqueadoHasta.getTime() - this.reloj.ahora().getTime()) / 1000));
-        respuesta.setHeader('Retry-After', String(segundos));
-        const cuerpoError: RespuestaCuentaBloqueada = {
-          statusCode: 429,
-          message: 'Cuenta bloqueada por intentos fallidos',
-          bloqueadoHasta: resultado.bloqueadoHasta.toISOString(),
-        };
-        throw new HttpException(cuerpoError, HttpStatus.TOO_MANY_REQUESTS);
-      }
+      case 'bloqueada':
+        throw this.cuentaBloqueada(respuesta, resultado.bloqueadoHasta);
+    }
+  }
+
+  // Exige sesión, y además el mismo límite por IP que el ingreso: verifica una contraseña, así que
+  // es otra puerta para probarlas. Los fallos cuentan en el bloqueo de la cuenta (ADR 0025).
+  @Roles(...TODOS_LOS_ROLES)
+  @UseGuards(LimitePorIpGuard)
+  @Throttle({ default: { limit: LIMITE_POR_IP, ttl: VENTANA_POR_IP_MS } })
+  @Post('cambiar-clave')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async cambiarClave(
+    @Body() cuerpo: CambiarClaveDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @FamiliaSesion() familia: string,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<void> {
+    const resultado = await this.acceso.cambiarClave(usuario.id, familia, cuerpo.claveActual, cuerpo.claveNueva);
+    switch (resultado.tipo) {
+      case 'ok':
+        return;
+      case 'igual':
+        throw errorDeCampo('claveNueva', CLAVE_NUEVA_IGUAL);
+      case 'incorrecta':
+        throw errorDeCampo('claveActual', CLAVE_ACTUAL_INCORRECTA);
+      case 'sin-sesion':
+        throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+      case 'bloqueada':
+        throw this.cuentaBloqueada(respuesta, resultado.bloqueadoHasta);
     }
   }
 
@@ -98,5 +126,17 @@ export class AccesoController {
     // JWT válido de un usuario que ya no existe o fue desactivado: la sesión deja de servir.
     if (perfil === null) throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     return perfil;
+  }
+
+  /** El 429 de una cuenta bloqueada: idéntico desde /ingresar y desde /cambiar-clave. */
+  private cuentaBloqueada(respuesta: Response, bloqueadoHasta: Date): HttpException {
+    const segundos = Math.max(1, Math.ceil((bloqueadoHasta.getTime() - this.reloj.ahora().getTime()) / 1000));
+    respuesta.setHeader('Retry-After', String(segundos));
+    const cuerpoError: RespuestaCuentaBloqueada = {
+      statusCode: 429,
+      message: 'Cuenta bloqueada por intentos fallidos',
+      bloqueadoHasta: bloqueadoHasta.toISOString(),
+    };
+    return new HttpException(cuerpoError, HttpStatus.TOO_MANY_REQUESTS);
   }
 }
