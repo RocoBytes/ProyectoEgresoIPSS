@@ -10,7 +10,7 @@ import { sembrar } from '../src/cli/semilla';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { URL_API, conMigrador } from './ayudas/acceso';
 
-const TABLAS = ['sector', 'carrera', 'asignatura', 'canal', 'usuario', 'usuario_sector', 'usuario_carrera'] as const;
+const TABLAS = ['sector', 'carrera', 'asignatura', 'canal', 'usuario', 'usuario_sector', 'usuario_carrera', 'participante'] as const;
 
 async function contar(cliente: Client): Promise<Record<string, number>> {
   const cuentas: Record<string, number> = {};
@@ -57,6 +57,50 @@ describe('semilla de desarrollo (contra la base de pruebas, como ipss_api)', () 
       expect(Number(mallas.rows[0]?.n)).toBeGreaterThanOrEqual(10);
     });
     if (primera.datosDelPrototipo.reuniones === 11) expect((await readdir(directorio)).filter((n) => n !== '.entrantes').length).toBeGreaterThan(30);
+  });
+
+  it('las reuniones de 2026 quedan con sector y participantes estructurados; las de 2025, como histórico en texto libre', async () => {
+    await sembrar(prisma);
+    const nuevas = REUNIONES_EJEMPLO.filter((x) => x.estructurados !== undefined);
+    expect(nuevas.map((x) => x.fecha.slice(0, 4))).toEqual(Array<string>(nuevas.length).fill('2026'));
+    expect(REUNIONES_EJEMPLO.filter((x) => x.fecha.startsWith('2026'))).toHaveLength(nuevas.length);
+    await conMigrador(async (c) => {
+      const filas = await c.query<{ fecha: string; instancia: string; sector: string | null; textos: number; estructurados: number }>(
+        `SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, s.instancia, se.nombre AS sector, coalesce(cardinality(s.participantes), 0) AS textos,
+                (SELECT count(*)::int FROM participante p WHERE p.reunion_id = s.id) AS estructurados
+           FROM reunion s LEFT JOIN sector se ON se.id = s.sector_id WHERE s.instancia = ANY($1)`, [REUNIONES_EJEMPLO.map((x) => x.instancia)]);
+      for (const ejemplo of REUNIONES_EJEMPLO) {
+        // Fecha e instancia identifican la reunión: dos reuniones de docentes comparten instancia.
+        const fila = filas.rows.find((f) => f.fecha === ejemplo.fecha && f.instancia === ejemplo.instancia);
+        expect([ejemplo.instancia, fila?.sector, fila?.textos, fila?.estructurados]).toEqual(
+          ejemplo.estructurados === undefined
+            ? [ejemplo.instancia, null, ejemplo.participantes?.length, 0]
+            : [ejemplo.instancia, ejemplo.sector, 0, ejemplo.estructurados.length],
+        );
+      }
+    });
+  });
+
+  it('completa una reunión de 2026 sembrada antes de que existieran los participantes estructurados', async () => {
+    await sembrar(prisma);
+    const ejemplo = REUNIONES_EJEMPLO.find((x) => x.estructurados !== undefined);
+    if (ejemplo === undefined) throw new Error('La semilla no trae reuniones con participantes estructurados');
+    // Así quedó en las bases sembradas antes de este cambio: sin sector, con texto libre y sin filas de participante.
+    const donde = 'fecha = $1::date AND instancia = $2';
+    const clave = [ejemplo.fecha, ejemplo.instancia];
+    await conMigrador(async (c) => {
+      await c.query(`DELETE FROM participante WHERE reunion_id IN (SELECT id FROM reunion WHERE ${donde})`, clave);
+      await c.query(`UPDATE reunion SET sector_id = NULL, participantes = ARRAY['Texto del histórico'] WHERE ${donde}`, clave);
+    });
+    const resumen = await sembrar(prisma);
+    expect(resumen.datosDelPrototipo.reuniones).toBe(0);
+    await conMigrador(async (c) => {
+      const r = await c.query<{ sector: string; textos: number; nombres: string[] }>(
+        `SELECT se.nombre AS sector, coalesce(cardinality(s.participantes), 0) AS textos,
+                (SELECT array_agg(p.nombre ORDER BY p.orden) FROM participante p WHERE p.reunion_id = s.id) AS nombres
+           FROM reunion s JOIN sector se ON se.id = s.sector_id WHERE s.fecha = $1::date AND s.instancia = $2`, clave);
+      expect(r.rows).toEqual([{ sector: ejemplo.sector, textos: 0, nombres: ejemplo.estructurados?.map((p) => p.nombre) }]);
+    });
   });
 
   it('cargada dos veces, la segunda no cambia ninguna tabla', async () => {
