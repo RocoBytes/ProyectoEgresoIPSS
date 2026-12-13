@@ -1,13 +1,17 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { ErrorApi } from '../api/cliente';
-import { rutaDeIngreso, useExpiracionDeSesion, useSesion } from '../acceso/sesion';
+import { rutaDeIngreso, useCambioDeClaveExigido, useExpiracionDeSesion, useSesion } from '../acceso/sesion';
 import { EstructuraApp } from './EstructuraApp';
 
-/** Deja pasar solo con sesión; mientras se comprueba muestra un indicador accesible. */
+/**
+ * Deja pasar solo con sesión; mientras se comprueba muestra un indicador accesible. Una cuenta con
+ * clave temporal va al cambio de clave: la API le niega todo lo demás (ADR 0025).
+ */
 export function RutaProtegida() {
   const sesion = useSesion();
   const ubicacion = useLocation();
   useExpiracionDeSesion();
+  useCambioDeClaveExigido();
 
   if (sesion.isPending) {
     return (
@@ -38,6 +42,8 @@ export function RutaProtegida() {
       </main>
     );
   }
+
+  if (sesion.data.debeCambiarClave) return <Navigate to="/cambiar-clave" replace />;
 
   return (
     <EstructuraApp usuario={sesion.data}>

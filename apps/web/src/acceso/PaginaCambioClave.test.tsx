@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { RutaProtegida } from '../comun/RutaProtegida';
 import { montar, respuestaJson, simularApi, sinContenido, usuarios } from '../pruebas/ayudas';
 import { rutasApp } from '../rutas';
+import { CLAVE_SESION } from './sesion';
 import { PaginaCambioClave } from './PaginaCambioClave';
 import { RutaConSesion } from './RutaConSesion';
 
@@ -11,6 +13,14 @@ const rutas = [
 ];
 
 const NUEVA = 'una frase larga de prueba';
+const AVISO_TEMPORAL = 'Tu cuenta tiene una contraseña temporal. Elige una propia para continuar.';
+
+// La aplicación detrás de RutaProtegida, como en producción: con la marca puesta devolvería a /cambiar-clave.
+const rutasConApp = [
+  { element: <RutaConSesion />, children: [{ path: '/cambiar-clave', element: <PaginaCambioClave /> }] },
+  { element: <RutaProtegida />, children: [{ path: '/', element: <p>Panel de prueba</p> }] },
+  { path: '/ingresar', element: <h1>Inicia sesión</h1> },
+];
 
 afterEach(() => {
   cleanup();
@@ -223,6 +233,63 @@ describe('PaginaCambioClave: respuestas de la API', () => {
     expect(enrutador.state.location.pathname).toBe('/');
     expect(api.cuerpos[api.llamadas.indexOf('POST /api/acceso/cambiar-clave')]).toEqual({ claveActual: 'Demo-2026', claveNueva: NUEVA });
     expect(screen.getByText('Tu contraseña quedó cambiada.')).toBeDefined();
+  });
+});
+
+describe('PaginaCambioClave: cambio obligatorio', () => {
+  /** /yo informa la marca hasta que la API acepta el cambio, como la API real. */
+  function conClaveTemporal(extra: Parameters<typeof simularApi>[0] = {}) {
+    let marcada = true;
+    const api = simularApi({
+      'GET /api/acceso/yo': () => respuestaJson(200, { ...usuarios.DIRECTOR_CARRERA, debeCambiarClave: marcada }),
+      'POST /api/acceso/cambiar-clave': () => {
+        marcada = false;
+        return sinContenido();
+      },
+      'POST /api/acceso/salir': () => sinContenido(),
+      ...extra,
+    });
+    return api;
+  }
+
+  it('avisa bajo el título que la contraseña es temporal y ofrece «Cerrar sesión» en vez de «Volver»', async () => {
+    conClaveTemporal();
+    montar(rutasConApp, '/cambiar-clave');
+    await screen.findByRole('heading', { name: 'Cambia tu contraseña' });
+    expect(screen.getByText(AVISO_TEMPORAL)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Volver' })).toBeNull();
+  });
+
+  it('«Cerrar sesión» llama a salir y lleva a /ingresar?motivo=salida', async () => {
+    const api = conClaveTemporal();
+    const { enrutador } = montar(rutasConApp, '/cambiar-clave');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await screen.findByRole('heading', { name: 'Inicia sesión' });
+    expect(api.llamadas).toContain('POST /api/acceso/salir');
+    expect(enrutador.state.location.pathname + enrutador.state.location.search).toBe('/ingresar?motivo=salida');
+  });
+
+  it('al guardar quita la marca de la sesión en memoria y entra a la aplicación sin volver al cambio', async () => {
+    const api = conClaveTemporal();
+    const { enrutador, cliente } = montar(rutasConApp, '/cambiar-clave');
+    await screen.findByText(AVISO_TEMPORAL);
+    escribir('Clave-temporal-24-caracteres', NUEVA);
+    guardar();
+    expect(await screen.findByText('Panel de prueba')).toBeDefined();
+    expect(enrutador.state.location.pathname).toBe('/');
+    expect(screen.getByText('Tu contraseña quedó cambiada.')).toBeDefined();
+    expect(cliente.getQueryData(CLAVE_SESION)).toMatchObject({ debeCambiarClave: false });
+    expect(api.llamadas).toContain('POST /api/acceso/cambiar-clave');
+  });
+
+  it('sin marca no muestra el aviso de contraseña temporal y conserva «Volver»', async () => {
+    simularApi({ 'GET /api/acceso/yo': () => respuestaJson(200, { ...usuarios.DIRECTOR_CARRERA, debeCambiarClave: false }) });
+    montar(rutasConApp, '/cambiar-clave');
+    await screen.findByRole('heading', { name: 'Cambia tu contraseña' });
+    expect(screen.queryByText(AVISO_TEMPORAL)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Volver' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull();
   });
 });
 

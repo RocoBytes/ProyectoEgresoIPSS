@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { alExpirarSesion, ErrorApi, solicitarJson, solicitarSinContenido } from './cliente';
+import { alExigirCambioDeClave, alExpirarSesion, ErrorApi, solicitarJson, solicitarSinContenido } from './cliente';
 import { respuestaJson, simularApi, sinContenido } from '../pruebas/ayudas';
 
 afterEach(() => {
@@ -47,6 +47,29 @@ describe('cliente HTTP', () => {
 
     expect(api.llamadas).toEqual(['GET /api/registros', 'POST /api/acceso/renovar', 'GET /api/registros']);
     expect(expirada).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 403 CAMBIO_DE_CLAVE_PENDIENTE avisa que hay que cambiar la clave, sin dejar de rechazar la petición', async () => {
+    const cuerpo = { statusCode: 403, message: 'Debes cambiar tu contraseña temporal antes de continuar.', codigo: 'CAMBIO_DE_CLAVE_PENDIENTE' };
+    simularApi({ 'GET /api/registros': () => respuestaJson(403, cuerpo) });
+    const exigido = vi.fn();
+    const dejarDeEscuchar = alExigirCambioDeClave(exigido);
+
+    await expect(solicitarJson('/api/registros')).rejects.toMatchObject({ estado: 403, message: cuerpo.message, cuerpo });
+    dejarDeEscuchar();
+
+    expect(exigido).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 403 por falta de permisos no pide cambiar la clave', async () => {
+    simularApi({ 'POST /api/ajustes': () => respuestaJson(403, { statusCode: 403, message: 'No tienes permisos para esta acción' }) });
+    const exigido = vi.fn();
+    const dejarDeEscuchar = alExigirCambioDeClave(exigido);
+
+    await expect(solicitarSinContenido('/api/ajustes', { metodo: 'POST', cuerpo: {} })).rejects.toMatchObject({ estado: 403 });
+    dejarDeEscuchar();
+
+    expect(exigido).not.toHaveBeenCalled();
   });
 
   it('si la renovación falla pero el reintento funciona (otra pestaña rotó la cookie), no hay expiración', async () => {

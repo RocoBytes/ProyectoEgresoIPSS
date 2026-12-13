@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -8,7 +8,7 @@ import { traducirErrorApi } from '../comun/errores-api';
 import { useToast } from '../comun/Toasts';
 import { esquemaCambioClave, type ValoresCambioClave } from './esquemaCambioClave';
 import { formatoHora } from './formatoHora';
-import { cambiarClave } from './sesion';
+import { CLAVE_SESION, cambiarClave, marcarCambioDeClave, useCerrarSesion, useSesion } from './sesion';
 import { VistaCambioClave, type AvisoCambioClave } from './VistaCambioClave';
 
 type CampoApi = 'claveActual' | 'claveNueva';
@@ -30,10 +30,17 @@ function avisoDeLimite(error: ErrorApi): AvisoCambioClave {
   };
 }
 
-/** Contenedor: formulario y llamada a la API; la vista solo dibuja. */
+/**
+ * Contenedor: formulario y llamada a la API; la vista solo dibuja. Con una clave temporal el cambio es
+ * obligatorio (ADR 0025): la pantalla lo avisa y, como no hay a dónde volver, ofrece cerrar sesión.
+ */
 export function PaginaCambioClave() {
   const navegar = useNavigate();
   const mostrarToast = useToast();
+  const cliente = useQueryClient();
+  const cerrarSesion = useCerrarSesion();
+  // RutaConSesion ya cargó /yo: aquí se lee de la caché.
+  const obligatorio = useSesion().data?.debeCambiarClave === true;
   const [aviso, setAviso] = useState<AvisoCambioClave | null>(null);
 
   const {
@@ -50,6 +57,10 @@ export function PaginaCambioClave() {
   const mutacion = useMutation({
     mutationFn: cambiarClave,
     onSuccess: () => {
+      // La API ya quitó la marca: se quita también en memoria antes de navegar, o RutaProtegida
+      // devolvería aquí; luego se confirma con /yo.
+      marcarCambioDeClave(cliente, false);
+      void cliente.invalidateQueries({ queryKey: CLAVE_SESION });
       mostrarToast('Tu contraseña quedó cambiada.');
       void navegar('/', { replace: true });
     },
@@ -80,5 +91,15 @@ export function PaginaCambioClave() {
     void enviar(evento);
   };
 
-  return <VistaCambioClave registrar={register} errores={errors} alEnviar={alEnviar} enviando={mutacion.isPending} aviso={aviso} />;
+  return (
+    <VistaCambioClave
+      registrar={register}
+      errores={errors}
+      alEnviar={alEnviar}
+      enviando={mutacion.isPending}
+      aviso={aviso}
+      obligatorio={obligatorio}
+      alCerrarSesion={() => void cerrarSesion('salida')}
+    />
+  );
 }
