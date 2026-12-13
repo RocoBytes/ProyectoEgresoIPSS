@@ -31,13 +31,13 @@ const FILA_CON_PORCENTAJE = cn(FILA, 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5
 export function BarrasHorizontales({ filas, alElegir, vacio }: Props) {
   if (filas.length === 0) return <p className="text-texto-2">{vacio}</p>;
   const maximo = Math.max(1, ...filas.map((f) => f.total));
-  const fila = filas.some((f) => f.porcentaje !== undefined) ? FILA_CON_PORCENTAJE : FILA;
+  const claseFila = filas.some((f) => f.porcentaje !== undefined) ? FILA_CON_PORCENTAJE : FILA;
   return (
     <ul className="grid gap-0.5">
       {filas.map((f) => (
         <li key={f.clave}>
           {alElegir === undefined ? (
-            <div title={f.detalle} className={fila}>
+            <div title={f.detalle} className={claseFila}>
               <Contenido fila={f} maximo={maximo} />
             </div>
           ) : (
@@ -47,7 +47,7 @@ export function BarrasHorizontales({ filas, alElegir, vacio }: Props) {
               onClick={() => {
                 alElegir(f.clave);
               }}
-              className={cn(fila, 'cursor-pointer hover:bg-superficie-2')}
+              className={cn(claseFila, 'cursor-pointer hover:bg-superficie-2')}
             >
               <Contenido fila={f} maximo={maximo} />
             </button>
