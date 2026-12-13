@@ -24,7 +24,7 @@ const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items
  * Barras horizontales en HTML: el ancho es proporcional al mayor valor. Con `alElegir` cada barra es un botón
  * y el clic filtra el listado; se evita Recharts porque así el teclado y los lectores de pantalla las tratan como botones.
  */
-export function BarrasClicables({ filas, alElegir, vacio }: Props) {
+export function BarrasHorizontales({ filas, alElegir, vacio }: Props) {
   if (filas.length === 0) return <p className="text-texto-2">{vacio}</p>;
   const maximo = Math.max(1, ...filas.map((f) => f.total));
   return (
