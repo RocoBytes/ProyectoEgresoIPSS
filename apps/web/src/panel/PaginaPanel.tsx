@@ -13,7 +13,7 @@ import { Pill, Tarjeta } from '../comun/ui/Marcas';
 import { ETIQUETAS_VINCULO } from '../reuniones/vinculos';
 import { obtenerPanel } from './api';
 import { Anillo } from './Anillo';
-import { BarrasClicables, type FilaBarra } from './BarrasClicables';
+import { BarrasHorizontales, type FilaBarra } from './BarrasHorizontales';
 import { COLORES, ESTADOS_PANEL, MESES, partesTexto, porcentaje, textoAjustes, ultimoMes } from './calculos';
 import { Chispa } from './Chispa';
 import { GraficoAnios } from './GraficoAnios';
@@ -158,6 +158,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
     clave: v.tipoVinculo,
     nombre: ETIQUETAS_VINCULO[v.tipoVinculo],
     total: v.total,
+    porcentaje: porcentaje(v.total, participantes),
     detalle: `${ETIQUETAS_VINCULO[v.tipoVinculo]}: ${plural(v.total, 'participante', 'participantes')}, ${String(porcentaje(v.total, participantes))} % de los clasificados.`,
   }));
   // El tipo de las filas manda: describe los datos mostrados, no el filtro que el usuario acaba de elegir.
@@ -311,7 +312,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
       <div className="grid grid-cols-2 items-start gap-4 max-[1100px]:grid-cols-1">
         <Tarjeta>
           <h2 className="mb-3 text-base font-bold text-navy">Ajustes por procedencia de la información</h2>
-          <BarrasClicables
+          <BarrasHorizontales
             filas={filasProcedencia}
             vacio={sinDatos}
             alElegir={(id) => {
@@ -321,7 +322,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
         </Tarjeta>
         <Tarjeta>
           <h2 className="mb-3 text-base font-bold text-navy">Ajustes por tipo de modificación</h2>
-          <BarrasClicables
+          <BarrasHorizontales
             filas={filasTipo}
             vacio={sinDatos}
             alElegir={(id) => {
@@ -334,7 +335,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
             <h2 className="text-base font-bold text-navy">{porCarrera ? 'Ajustes por carrera' : 'Ajustes por sector'}</h2>
             <Leyenda />
           </div>
-          <BarrasClicables
+          <BarrasHorizontales
             filas={filasGrupo}
             vacio={sinDatos}
             alElegir={(id) => {
@@ -345,7 +346,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
         <Tarjeta>
           <h2 className="mb-3 text-base font-bold text-navy">Participantes de las reuniones de origen</h2>
           {/* Sin clic: el listado de ajustes no filtra por vínculo. */}
-          <BarrasClicables filas={filasVinculo} vacio="Sin participantes clasificados en las reuniones de origen de estos ajustes." />
+          <BarrasHorizontales filas={filasVinculo} vacio="Sin participantes clasificados en las reuniones de origen de estos ajustes." />
           {datos.reunionesSinClasificar > 0 && (
             <p className="mt-2 text-[13px] text-texto-2">{plural(datos.reunionesSinClasificar, 'reunión del histórico', 'reuniones del histórico')} con participantes sin clasificar</p>
           )}

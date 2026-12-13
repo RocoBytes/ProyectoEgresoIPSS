@@ -174,10 +174,18 @@ describe('PaginaPanel', () => {
     preparar('/', { '': panel2026 });
     const tarjeta = (await screen.findByRole('heading', { name: 'Participantes de las reuniones de origen' })).parentElement;
     if (tarjeta === null) throw new Error('La tarjeta de participantes no está en el panel');
-    expect(within(tarjeta).getAllByTitle(/participantes/).map((f) => f.textContent)).toEqual(['Empleador9', 'Académico3']);
+    // El porcentaje queda a la vista, no solo en el texto emergente: es el dato que la tarjeta quiere mostrar.
+    expect(within(tarjeta).getAllByTitle(/participantes/).map((f) => f.textContent)).toEqual(['Empleador9 · 75 %', 'Académico3 · 25 %']);
     expect(within(tarjeta).getByTitle('Empleador: 9 participantes, 75 % de los clasificados.')).toBeTruthy();
     expect(within(tarjeta).queryAllByRole('button')).toEqual([]);
     expect(within(tarjeta).getByText('2 reuniones del histórico con participantes sin clasificar')).toBeTruthy();
+  });
+
+  it('las tarjetas que ya existían siguen mostrando solo el total, sin porcentaje', async () => {
+    preparar('/', { '': panel2026 });
+    expect((await screen.findByRole('button', { name: /^Comité sectorial/ })).textContent).toBe('Comité sectorial8');
+    expect(screen.getByRole('button', { name: /^Actualización de contenidos/ }).textContent).toBe('Actualización de contenidos9');
+    expect(screen.getByRole('button', { name: /^Tecnologías/ }).textContent).toBe('Tecnologías8');
   });
 
   it('sin participantes clasificados la tarjeta lo dice y no menciona el histórico', async () => {

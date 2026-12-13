@@ -104,7 +104,7 @@ Panel:
 - Los desgloses por procedencia de la información, tipo de modificación, sector y carrera son clicables.
 - Con un sector elegido, el desglose por sector pasa a ser por carrera.
 - Un clic en un gráfico abre el listado con los filtros del panel más la dimensión elegida.
-- «Participantes de las reuniones de origen» muestra quién está detrás de los ajustes filtrados: los participantes estructurados de sus reuniones de origen por tipo de vínculo, de mayor a menor. Cada reunión cuenta una vez aunque haya originado varios ajustes, y las reuniones del histórico, con participantes en texto libre, se informan aparte como «sin clasificar». Responde a lo que planteó el cliente el 10-12-2026: la mayoría de un comité sectorial suele venir del sector productivo, y conviene ver cuánto aportan los profesionales externos y los académicos. No es clicable, porque el listado no filtra por vínculo.
+- «Participantes de las reuniones de origen» muestra quién está detrás de los ajustes filtrados: los participantes estructurados de sus reuniones de origen por tipo de vínculo, de mayor a menor. Cada reunión cuenta una vez aunque haya originado varios ajustes, y las reuniones del histórico, con participantes en texto libre, se informan aparte como «sin clasificar». Cada vínculo muestra a la vista su total y su porcentaje sobre los participantes clasificados. Responde a lo que planteó el cliente el 10-12-2026: la mayoría de un comité sectorial suele venir del sector productivo, y conviene ver cuánto aportan los profesionales externos y los académicos. No es clicable, porque el listado no filtra por vínculo.
 
 Listado: 10 filas por página, búsqueda por número, asignatura o texto, y el estado admite el valor «Abierto y vencido».
 
