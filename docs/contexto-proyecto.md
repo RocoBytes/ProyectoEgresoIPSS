@@ -64,7 +64,7 @@ Fuera de su alcance, un director ve el registro en modo consulta con el motivo a
 - RF-14 Tres estados con el mismo nombre en toda la aplicación: abierto, cerrado y anulado.
 - RF-15 Registro de reuniones con sector, fecha, tipo de instancia, nombre, participantes estructurados y acta, y vínculo de los ajustes de su sector.
 
-No funcionales que condicionan el código: menos de 2 segundos de carga y menos de 1 segundo al filtrar con 1.000 registros (RNF-01 y 02); seguridad de acceso y de archivos (RNF-03 a 05); historial de solo inserción (RNF-06); todo levanta con un comando (RNF-10); OpenAPI, ADR y comentarios en español (RNF-12); respaldo diario con restauración probada (RNF-13).
+No funcionales que condicionan el código: menos de 2 segundos de carga y menos de 1 segundo al filtrar con 1.000 registros (RNF-01 y 02); seguridad de acceso y de archivos (RNF-03 a 05); historial de solo inserción (RNF-06); todo levanta con un comando (RNF-10); OpenAPI, ADR y comentarios en español (RNF-12; el documento es `docs/openapi.json`, generado con `npm run openapi`, ADR 0026); respaldo diario con restauración probada (RNF-13).
 
 ## Reglas de negocio, como las aplica el prototipo
 

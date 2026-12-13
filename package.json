@@ -23,6 +23,7 @@
     "semilla": "npm run semilla -w @ipss/api",
     "catalogos": "npm run catalogos -w @ipss/api --",
     "usuarios": "npm run usuarios -w @ipss/api --",
+    "openapi": "npm run openapi -w @ipss/api",
     "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
@@ -44,6 +45,7 @@
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true,
     "fsevents": false,
-    "@parcel/watcher": false
+    "@parcel/watcher": false,
+    "@scarf/scarf": false
   }
 }

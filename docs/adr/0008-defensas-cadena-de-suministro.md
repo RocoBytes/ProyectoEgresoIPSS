@@ -25,6 +25,7 @@ La auditoría del 26-11-2026 encontró además una vulnerabilidad en `effect` 3.
 - **`allowScripts` en el `package.json` raíz:**
   - Se aprueban `argon2@0.45.2`, `prisma@7.10.1` y `@prisma/engines@7.10.1`, atados a esa versión.
   - Se deniega `fsevents`, que funciona con su binario precompilado.
+  - Se deniega `@scarf/scarf`, telemetría de instalación que trae `swagger-ui-dist` (ADR 0026).
 - **El lockfile se regeneró con la regla de 7 días activa.** Así `@types/node` y `@types/react` volvieron a las versiones del kit (24.19.2 y 19.3.0).
 - **Dependabot revisa npm y GitHub Actions cada semana** con la misma espera de 7 días y sin versiones mayores. Las actualizaciones de seguridad no esperan.
 - **En CI (punto de control 5):**

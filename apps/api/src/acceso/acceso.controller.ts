@@ -1,8 +1,11 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, HttpStatus, Inject, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { RespuestaCredencialesIncorrectas, RespuestaCuentaBloqueada, RespuestaErrorValidacion, UsuarioActual as PerfilUsuario } from '@ipss/shared';
 import { MENSAJE_DATOS_INVALIDOS } from '../comun/errores-validacion';
+import { BloqueoOLimiteDocumentado, LimitePorIpDocumentado, RespuestaDeError } from '../openapi/decoradores';
+import { RespuestaCredencialesIncorrectasDoc } from '../openapi/esquemas';
 import { RELOJ, type Reloj } from '../comun/reloj';
 import { AccesoService, type CredencialesDeSesion } from './acceso.service';
 import { MENSAJE_SESION_INVALIDA } from './autenticacion.guard';
@@ -10,6 +13,7 @@ import { COOKIE_RENOVACION, borrarCookies, fijarCookieAcceso, fijarCookieRenovac
 import { CambiarClaveDto, POLITICA_CLAVE } from './dto/cambiar-clave.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { LimitePorIpGuard } from './limite-por-ip.guard';
+import { DURACION_ACCESO_SEGUNDOS } from './tokens.service';
 import { AdmiteClaveTemporal, Publica, Roles, TODOS_LOS_ROLES } from './roles';
 import { FamiliaSesion, UsuarioActual, type UsuarioAutenticado } from './usuario-autenticado';
 
@@ -34,6 +38,7 @@ function fijarCookies(respuesta: Response, credenciales: CredencialesDeSesion): 
   fijarCookieRenovacion(respuesta, credenciales.refresh, credenciales.refreshSegundos);
 }
 
+@ApiTags('acceso')
 @Controller('acceso')
 export class AccesoController {
   constructor(
@@ -42,6 +47,10 @@ export class AccesoController {
   ) {}
 
   // Pública porque aún no hay sesión. El límite por IP corre antes que el cuerpo y protege la CPU del hash.
+  @ApiOperation({ summary: 'Inicia sesión', description: `Deja la cookie de acceso (JWT de ${DURACION_ACCESO_SEGUNDOS / 60} minutos) y la de renovación, ambas httpOnly, Secure y SameSite=Strict.` })
+  @ApiOkResponse({ description: 'Perfil del usuario (`UsuarioActual` de @ipss/shared).' })
+  @ApiResponse({ status: 401, description: 'Correo o contraseña incorrectos; la respuesta es idéntica exista o no el correo.', type: RespuestaCredencialesIncorrectasDoc })
+  @BloqueoOLimiteDocumentado(LIMITE_POR_IP, VENTANA_POR_IP_MS)
   @Publica()
   @UseGuards(LimitePorIpGuard)
   @Throttle({ default: { limit: LIMITE_POR_IP, ttl: VENTANA_POR_IP_MS } })
@@ -69,6 +78,9 @@ export class AccesoController {
   // Exige sesión, y además el mismo límite por IP que el ingreso: verifica una contraseña, así que
   // es otra puerta para probarlas. Los fallos cuentan en el bloqueo de la cuenta (ADR 0025).
   // Admite una clave temporal: es justamente la salida de ese estado.
+  @ApiOperation({ summary: 'Cambia la contraseña', description: 'Exige la contraseña actual. Quita la marca de contraseña temporal y cierra las demás sesiones de la cuenta (ADR 0025).' })
+  @ApiNoContentResponse({ description: 'Contraseña cambiada.' })
+  @BloqueoOLimiteDocumentado(LIMITE_POR_IP, VENTANA_POR_IP_MS)
   @AdmiteClaveTemporal()
   @Roles(...TODOS_LOS_ROLES)
   @UseGuards(LimitePorIpGuard)
@@ -97,6 +109,13 @@ export class AccesoController {
   }
 
   // Pública: se llama cuando el JWT ya venció. Se autentica con la cookie de renovación (ADR 0009).
+  @ApiOperation({
+    summary: 'Renueva la sesión',
+    description: `Se autentica con la cookie de renovación ${COOKIE_RENOVACION} (el navegador solo la envía a /api/acceso), no con el JWT, y rota las dos cookies (ADR 0009).`,
+  })
+  @ApiNoContentResponse({ description: 'Cookies renovadas.' })
+  @RespuestaDeError(401, 'La cookie de renovación falta, venció o fue revocada.')
+  @LimitePorIpDocumentado(LIMITE_SESION_POR_IP, VENTANA_POR_IP_MS)
   @Publica()
   @UseGuards(LimitePorIpGuard)
   @Throttle({ default: { limit: LIMITE_SESION_POR_IP, ttl: VENTANA_POR_IP_MS } })
@@ -111,6 +130,9 @@ export class AccesoController {
   }
 
   // Pública: cerrar sesión con un JWT vencido tiene que funcionar igual.
+  @ApiOperation({ summary: 'Cierra la sesión', description: `Revoca la sesión de la cookie ${COOKIE_RENOVACION}, si viene, y borra las dos cookies. Funciona aunque el JWT haya vencido.` })
+  @ApiNoContentResponse({ description: 'Sesión cerrada.' })
+  @LimitePorIpDocumentado(LIMITE_SESION_POR_IP, VENTANA_POR_IP_MS)
   @Publica()
   @UseGuards(LimitePorIpGuard)
   @Throttle({ default: { limit: LIMITE_SESION_POR_IP, ttl: VENTANA_POR_IP_MS } })
@@ -122,6 +144,8 @@ export class AccesoController {
   }
 
   // Admite una clave temporal: la web necesita saber que la cuenta debe cambiarla (`debeCambiarClave`).
+  @ApiOperation({ summary: 'Perfil del usuario con sesión', description: 'Incluye `debeCambiarClave`: una cuenta con contraseña temporal también puede consultarlo.' })
+  @ApiOkResponse({ description: 'Perfil del usuario (`UsuarioActual` de @ipss/shared).' })
   @AdmiteClaveTemporal()
   @Roles(...TODOS_LOS_ROLES)
   @Get('yo')

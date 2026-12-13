@@ -22,9 +22,14 @@ Usuarios de ejemplo (clave `Demo-2026`): `carla.fuentes@instituto.example`, `mat
 - `npm run test:respaldo`: respalda, destruye, restaura y compara.
 - `npm run test:proxy`: comprueba qué IP del usuario le llega a la API detrás de Traefik y en modo autónomo.
 
+## API
+
+El contrato de la API está en [`docs/openapi.json`](docs/openapi.json) (OpenAPI 3.0). Después de cambiar una ruta o un DTO, regenerarlo con `npm run openapi` y versionarlo: `npm test` falla si quedó desactualizado (ADR 0026).
+
 ## Más información
 
 - [Instalación en el servidor](docs/instalacion.md)
 - [Contexto del proyecto](docs/contexto-proyecto.md)
 - [Decisiones de arquitectura](docs/adr/)
+- [Contrato de la API (OpenAPI)](docs/openapi.json)
 - [Guía para quien programa (`CLAUDE.md`)](CLAUDE.md)

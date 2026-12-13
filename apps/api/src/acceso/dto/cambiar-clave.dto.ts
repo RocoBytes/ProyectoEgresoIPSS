@@ -1,4 +1,5 @@
 import { IsString, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 import type { CambioClave, PoliticaClave } from '@ipss/shared';
 
 // El tipo de @ipss/shared fija cada largo y cada texto: la web declara la misma constante y no
@@ -23,11 +24,13 @@ const { largoMinimo, largoMaximo, mensajes } = POLITICA_CLAVE;
 // Como en IngresarDto, los decoradores se evalúan de abajo hacia arriba y se informa el primero que falla.
 export class CambiarClaveDto implements CambioClave {
   // Ninguna contraseña guardada supera el máximo; el tope evita gastar el hash en un texto gigante.
+  @ApiProperty({ format: 'password', minLength: 1, maxLength: largoMaximo })
   @MaxLength(largoMaximo, { message: mensajes.actualLarga })
   @MinLength(1, { message: mensajes.actualVacia })
   @IsString({ message: mensajes.actualVacia })
   claveActual!: string;
 
+  @ApiProperty({ format: 'password', minLength: largoMinimo, maxLength: largoMaximo, description: 'Solo se exige el largo; los espacios cuentan. Debe ser distinta de la actual.' })
   @MaxLength(largoMaximo, { message: mensajes.nuevaLarga })
   @MinLength(largoMinimo, { message: mensajes.nuevaCorta })
   @IsString({ message: mensajes.nuevaCorta })
