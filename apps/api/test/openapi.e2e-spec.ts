@@ -3,16 +3,14 @@ import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { DiscoveryModule, DiscoveryService, MetadataScanner } from '@nestjs/core';
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { getMetadataStorage, ValidationTypes } from 'class-validator';
 import { CLAVE_PUBLICA } from '../src/acceso/roles';
-import { configurarApp } from '../src/app';
 import { AppModule } from '../src/app.module';
 import { CONFIGURACION, type Configuracion } from '../src/configuracion';
 import { CLAVE_DTO_MULTIPART } from '../src/openapi/decoradores';
-import { construirDocumentoOpenApi, ESQUEMA_SESION, RUTA_DOCUMENTO_OPENAPI, serializarDocumentoOpenApi } from '../src/openapi/documento';
+import { ESQUEMA_SESION, generarDocumentoOpenApi, RUTA_DOCUMENTO_OPENAPI } from '../src/openapi/documento';
 import { DIRECTORIO_EVIDENCIAS_PRUEBAS, JWT_SECRETO_PRUEBAS, URL_API } from './ayudas/acceso';
 
 // Lo justo del documento que leen estas pruebas; el resto se ignora.
@@ -114,24 +112,24 @@ function verificarEsquema(documento: Documento, referencia: Referencia | undefin
 }
 
 describe('OpenAPI (e2e)', () => {
-  let app: NestExpressApplication;
   let rutas: Ruta[];
   let documento: Documento;
   let generado: string;
 
   beforeAll(async () => {
+    // Las rutas esperadas salen de un módulo aparte, sin pasar por el generador: es la referencia independiente.
     const modulo = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule] })
       .overrideProvider(CONFIGURACION)
       .useValue(config)
       .compile();
-    app = modulo.createNestApplication<NestExpressApplication>();
-    configurarApp(app, config);
-    rutas = rutasDeLaApp(app.get(DiscoveryService));
-    generado = serializarDocumentoOpenApi(await construirDocumentoOpenApi(app));
+    try {
+      rutas = rutasDeLaApp(modulo.get(DiscoveryService));
+    } finally {
+      await modulo.close();
+    }
+    // El documento, por la misma función que usa `npm run openapi`.
+    generado = await generarDocumentoOpenApi();
     documento = JSON.parse(generado) as Documento;
-  });
-  afterAll(async () => {
-    await app.close();
   });
 
   it('docs/openapi.json está al día con el código', async () => {

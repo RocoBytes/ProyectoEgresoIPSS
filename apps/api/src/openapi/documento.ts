@@ -1,10 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import type { INestApplication, Type } from '@nestjs/common';
-import { MetadataScanner, ModulesContainer } from '@nestjs/core';
+import { MetadataScanner, ModulesContainer, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, getSchemaPath, SwaggerModule, type OpenAPIObject, type OperationObject, type ReferenceObject, type ResponseObject, type SchemaObject } from '@nestjs/swagger';
 import { COOKIE_ACCESO } from '../acceso/cookies';
 import { CLAVE_ADMITE_CLAVE_TEMPORAL, CLAVE_PUBLICA, CLAVE_ROLES, TODOS_LOS_ROLES } from '../acceso/roles';
+import { DURACION_ACCESO_SEGUNDOS } from '../acceso/tokens.service';
+import { configurarApp } from '../app';
+import { AppModule } from '../app.module';
+import { CONFIGURACION, type Configuracion } from '../configuracion';
 import type { Rol } from '../generated/prisma/enums';
 import { ESQUEMAS_DE_ERROR, RespuestaCambioClavePendienteDoc, RespuestaErrorDoc, RespuestaErrorValidacionDoc } from './esquemas';
 
@@ -28,6 +34,8 @@ function json(esquema: SchemaObject | ReferenceObject): ResponseObject['content'
 }
 
 const ref = (modelo: Type): ReferenceObject => ({ $ref: getSchemaPath(modelo) });
+
+type Esquema = SchemaObject | ReferenceObject;
 
 /**
  * Lo que exige cada handler, leído de los mismos metadatos que usan los guards (@Publica, @Roles,
@@ -57,6 +65,26 @@ function accesoPorOperacion(app: INestApplication): Map<string, Acceso> {
   return accesos;
 }
 
+/**
+ * Suma a la respuesta `estado` los motivos y esquemas que deduce el documento, después de los que la ruta declara ella
+ * misma: así una descripción propia (un 401 o un 403 particular) se conserva en vez de quedar sobrescrita.
+ */
+export function fusionarRespuesta(respuestas: OperationObject['responses'], estado: string, motivos: string[], esquemas: Esquema[]): void {
+  const propia = respuestas[estado] as ResponseObject | undefined;
+  const esquemaPropio = propia?.content?.['application/json']?.schema;
+  const descripciones = [...(propia === undefined ? [] : [propia.description]), ...motivos];
+  if (descripciones.length === 0) return;
+  const unicos: Esquema[] = [];
+  for (const esquema of [...(esquemaPropio === undefined ? [] : [esquemaPropio]), ...esquemas]) {
+    if (!unicos.some((otro) => JSON.stringify(otro) === JSON.stringify(esquema))) unicos.push(esquema);
+  }
+  const [unico] = unicos;
+  respuestas[estado] = {
+    description: descripciones.join(' '),
+    ...(unico === undefined ? {} : { content: json(unicos.length === 1 ? unico : { oneOf: unicos }) }),
+  };
+}
+
 function completarOperacion(operacion: OperationObject, acceso: Acceso): void {
   const respuestas = operacion.responses;
   // Lo que se valida con un DTO (cuerpo o consulta) responde 400 con un error por campo, salvo que la ruta lo describa ella misma.
@@ -69,31 +97,23 @@ function completarOperacion(operacion: OperationObject, acceso: Acceso): void {
     return;
   }
   operacion.security = [{ [ESQUEMA_SESION]: [] }];
-  respuestas['401'] = { description: 'Sin sesión, o la sesión venció o se cerró.', content: json(ref(RespuestaErrorDoc)) };
+  fusionarRespuesta(respuestas, '401', ['Sin sesión, o la sesión venció o se cerró.'], [ref(RespuestaErrorDoc)]);
 
   const motivos: string[] = [];
-  const modelos: Type[] = [];
-  const propio = respuestas['403'] as ResponseObject | undefined;
-  if (propio !== undefined) {
-    motivos.push(propio.description);
-    modelos.push(RespuestaErrorDoc);
-  }
-  const todosLosRoles = TODOS_LOS_ROLES.every((rol) => acceso.roles.includes(rol));
-  if (!todosLosRoles) {
+  const esquemas: Esquema[] = [];
+  if (!TODOS_LOS_ROLES.every((rol) => acceso.roles.includes(rol))) {
     motivos.push(`El rol no tiene permiso para esta acción (admite: ${acceso.roles.join(', ')}).`);
-    if (!modelos.includes(RespuestaErrorDoc)) modelos.push(RespuestaErrorDoc);
+    esquemas.push(ref(RespuestaErrorDoc));
   }
   if (!acceso.admiteClaveTemporal) {
     motivos.push('La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE).');
-    modelos.push(RespuestaCambioClavePendienteDoc);
+    esquemas.push(ref(RespuestaCambioClavePendienteDoc));
   }
-  if (motivos.length === 0) return;
-  const [unico] = modelos;
-  respuestas['403'] = { description: motivos.join(' '), content: json(modelos.length === 1 && unico !== undefined ? ref(unico) : { oneOf: modelos.map(ref) }) };
+  fusionarRespuesta(respuestas, '403', motivos, esquemas);
 }
 
 /** Arma el documento OpenAPI 3 a partir de los controladores y DTO de la app. No consulta la base ni abre puertos. */
-export async function construirDocumentoOpenApi(app: INestApplication): Promise<OpenAPIObject> {
+async function construirDocumentoOpenApi(app: INestApplication): Promise<OpenAPIObject> {
   const { version } = JSON.parse(await readFile(RUTA_PAQUETE_API, 'utf8')) as { version: string };
   const base = new DocumentBuilder()
     .setTitle('API de la plataforma de validación del perfil de egreso')
@@ -104,7 +124,7 @@ export async function construirDocumentoOpenApi(app: INestApplication): Promise<
     )
     .setVersion(version)
     .addServer('/api', 'Prefijo de todas las rutas de la API.')
-    .addCookieAuth(COOKIE_ACCESO, { type: 'apiKey', in: 'cookie', name: COOKIE_ACCESO, description: 'JWT de acceso de 15 minutos, emitido por POST /acceso/ingresar y renovado por POST /acceso/renovar.' }, ESQUEMA_SESION)
+    .addCookieAuth(COOKIE_ACCESO, { type: 'apiKey', in: 'cookie', name: COOKIE_ACCESO, description: `JWT de acceso de ${DURACION_ACCESO_SEGUNDOS / 60} minutos, emitido por POST /acceso/ingresar y renovado por POST /acceso/renovar.` }, ESQUEMA_SESION)
     .build();
   const documento = SwaggerModule.createDocument(app, base, {
     // Las rutas se escriben sin `/api`: ese prefijo es el servidor declarado arriba.
@@ -137,6 +157,41 @@ function ordenarClaves(valor: unknown): unknown {
 }
 
 /** JSON con las claves ordenadas y salto de línea final: generar dos veces seguidas no deja diferencias en git. */
-export function serializarDocumentoOpenApi(documento: OpenAPIObject): string {
+function serializarDocumentoOpenApi(documento: OpenAPIObject): string {
   return `${JSON.stringify(ordenarClaves(documento), null, 2)}\n`;
+}
+
+// El documento sale solo de los decoradores, pero ConfiguracionModule exige estas variables al crear los proveedores.
+// Son de relleno: la app no se inicia, no escucha ni se conecta a ninguna base. Multer crea su carpeta de entrantes
+// al instanciar los interceptores, por eso las evidencias apuntan fuera del repositorio.
+const ENTORNO_DE_RELLENO: Readonly<Record<string, string>> = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgresql://documentacion@127.0.0.1:1/sin-conexion',
+  JWT_SECRETO: 'solo-para-armar-el-documento-openapi-sin-uso',
+  DIRECTORIO_EVIDENCIAS: join(tmpdir(), 'ipss-documentacion-openapi'),
+};
+
+/**
+ * Único camino para generar el documento: lo usan `npm run openapi` y la prueba que lo compara con docs/openapi.json,
+ * así que no pueden apartarse. Crea la app como main.ts (AppModule y configurarApp), sin iniciarla, y devuelve el JSON.
+ */
+export async function generarDocumentoOpenApi(): Promise<string> {
+  const anterior = Object.keys(ENTORNO_DE_RELLENO).map((clave) => [clave, process.env[clave]] as const);
+  Object.assign(process.env, ENTORNO_DE_RELLENO);
+  let app: NestExpressApplication;
+  try {
+    app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn'], abortOnError: false });
+  } finally {
+    // La configuración se leyó al crear los proveedores: el entorno vuelve a como estaba.
+    for (const [clave, valor] of anterior) {
+      if (valor === undefined) Reflect.deleteProperty(process.env, clave);
+      else process.env[clave] = valor;
+    }
+  }
+  try {
+    configurarApp(app, app.get<Configuracion>(CONFIGURACION));
+    return serializarDocumentoOpenApi(await construirDocumentoOpenApi(app));
+  } finally {
+    await app.close();
+  }
 }

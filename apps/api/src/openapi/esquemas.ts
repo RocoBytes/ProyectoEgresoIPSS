@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { DURACION_BLOQUEO_MS, MAX_INTENTOS } from '../acceso/intentos-desconocidos.service';
 import type { ErrorValidacion, RespuestaCambioClavePendiente, RespuestaCredencialesIncorrectas, RespuestaCuentaBloqueada, RespuestaErrorValidacion } from '@ipss/shared';
 
 // Clases que solo existen para el documento OpenAPI: describen los cuerpos de error que arma el filtro global.
@@ -65,14 +66,14 @@ export class RespuestaCredencialesIncorrectasDoc implements RespuestaCredenciale
   @ApiProperty({ example: 'Correo o contraseña incorrectos' })
   message!: string;
 
-  @ApiProperty({ description: 'Intentos que quedan antes de que la cuenta se bloquee 15 minutos.', example: 4 })
+  @ApiProperty({ description: `Intentos que quedan antes de que la cuenta se bloquee ${DURACION_BLOQUEO_MS / 60_000} minutos.`, example: MAX_INTENTOS - 1 })
   intentosRestantes!: number;
 
   @ApiPropertyOptional({ description: ID_PETICION, format: 'uuid' })
   idPeticion?: string;
 }
 
-@ApiSchema({ name: 'RespuestaCuentaBloqueada', description: 'Cuenta bloqueada tras cinco intentos fallidos (ADR 0010). La cabecera Retry-After trae los segundos que faltan.' })
+@ApiSchema({ name: 'RespuestaCuentaBloqueada', description: `Cuenta bloqueada tras ${MAX_INTENTOS} intentos fallidos (ADR 0010). La cabecera Retry-After trae los segundos que faltan.` })
 export class RespuestaCuentaBloqueadaDoc implements RespuestaCuentaBloqueada {
   @ApiProperty({ enum: [429] })
   statusCode!: 429;

@@ -336,7 +336,7 @@
         "type": "object"
       },
       "RespuestaCuentaBloqueada": {
-        "description": "Cuenta bloqueada tras cinco intentos fallidos (ADR 0010). La cabecera Retry-After trae los segundos que faltan.",
+        "description": "Cuenta bloqueada tras 5 intentos fallidos (ADR 0010). La cabecera Retry-After trae los segundos que faltan.",
         "properties": {
           "bloqueadoHasta": {
             "description": "Momento (ISO 8601, UTC) desde el que se puede volver a intentar.",
@@ -512,7 +512,7 @@
                 }
               }
             },
-            "description": "La cuenta quedó bloqueada 15 minutos tras cinco intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+            "description": "La cuenta quedó bloqueada 15 minutos tras 5 intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Más de 20 solicitudes desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
           }
         },
         "security": [
@@ -580,7 +580,7 @@
                 }
               }
             },
-            "description": "La cuenta quedó bloqueada 15 minutos tras cinco intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+            "description": "La cuenta quedó bloqueada 15 minutos tras 5 intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Más de 20 solicitudes desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
           }
         },
         "security": [],
@@ -617,7 +617,7 @@
                 }
               }
             },
-            "description": "Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+            "description": "Más de 60 solicitudes desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
           }
         },
         "security": [],
@@ -644,7 +644,7 @@
                 }
               }
             },
-            "description": "Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+            "description": "Más de 60 solicitudes desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
           }
         },
         "security": [],

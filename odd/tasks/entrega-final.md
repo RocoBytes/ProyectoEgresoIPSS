@@ -28,7 +28,7 @@ Pruebas: `npm test`, `npm run lint`, `npm run typecheck`; además, `npm run e2e`
 
 | ID | Specs | Ruta | Estado | Commit / PR |
 | --- | --- | --- | --- | --- |
-| T1 | S1 | delegada: respaldo de contexto | en curso, rama `feat/openapi` | — |
+| T1 | S1 | delegada: respaldo de contexto | hecha, rama `feat/openapi` | `3e347c4` (dependencia), `2731d79` (OpenAPI) y el seguimiento de la revisión |
 | T2 | S2 | delegada: respaldo de contexto | pendiente | — |
 | T3 | S3 | en la sesión principal (pocas líneas), en un worktree | hecha | `f4d4c32`, PR #24 mergeado como `ef3d5f4` |
 | T4 | S4 | en la sesión principal | pendiente | — |
@@ -40,3 +40,12 @@ Pruebas: `npm test`, `npm run lint`, `npm run typecheck`; además, `npm run e2e`
 - **L3 (13-12-2026, usuario):** «apruebo el plan», incluida la dependencia nueva `@nestjs/swagger`.
 - **L4:** La instalación de `@nestjs/swagger@11.4.8` (publicada el 04-11-2026) falla con ESTRICTALLOWSCRIPTS. La cadena es `swagger-ui-dist`, luego `@scarf/scarf@1.4.0`, cuyo `postinstall` envía telemetría.
 - **L5 (13-12-2026, usuario):** elige «Negar el script (Recomendado)»: se agrega `"@scarf/scarf": false` a `allowScripts`, igual que `fsevents` y `@parcel/watcher`, y se registra en el ADR 0026.
+- **L6 (T1):**
+  - Se instala `@nestjs/swagger@11.4.8` con `"@scarf/scarf": false`. `npm ci` y `docker build` de la API pasan.
+  - Los DTO llevan decoradores explícitos, porque el plugin no corre con `tsc`.
+  - `docs/openapi.json` tiene 24 operaciones en 21 rutas, y es determinista.
+  - RED primero: faltaba el documento y faltaban los esquemas de los DTO. Tres mutaciones se detectaron.
+  - El verificador dio PASS: la cadena de suministro solo suma `@nestjs/swagger` y lo que necesita, con firmas verificadas y sin que corra el script de Scarf; 85 peticiones dan lo mismo que en `main`; no se sirve documentación en ninguna ruta.
+  - La revisión de Gentle AI quedó aprobada.
+  - En el seguimiento: un solo camino de generación, el 401 sin pisar, límites tomados de las constantes y referencias cruzadas en los ADR 0026 y 0008.
+- **L7 (T3):** PR #24 mergeado como `ef3d5f4`: rotación de logs en los 7 servicios.

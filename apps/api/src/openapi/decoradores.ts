@@ -1,5 +1,7 @@
 import { applyDecorators, SetMetadata, type Type } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiExtraModels, ApiParam, ApiResponse, getSchemaPath, type SchemaObject } from '@nestjs/swagger';
+import { DURACION_BLOQUEO_MS, MAX_INTENTOS } from '../acceso/intentos-desconocidos.service';
+import { MAXIMO_BYTES_ARCHIVO, MAXIMO_BYTES_ENVIO } from '../evidencias/subida-evidencias.interceptor';
 import { RespuestaCuentaBloqueadaDoc, RespuestaErrorDoc, RespuestaErrorValidacionDoc } from './esquemas';
 
 /** Metadato con el DTO que valida el campo JSON de una subida multipart; lo lee la prueba del documento. */
@@ -9,6 +11,12 @@ export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsh
 
 /** Cuerpo binario: archivos que se suben o se descargan. */
 export const BINARIO: SchemaObject = { type: 'string', format: 'binary' };
+
+// Los topes salen de las mismas constantes que aplica el interceptor: el archivo en MiB y el envío en MB decimales, como sus mensajes.
+const MB_POR_ARCHIVO = MAXIMO_BYTES_ARCHIVO / (1024 * 1024);
+const MB_POR_ENVIO = MAXIMO_BYTES_ENVIO / (1000 * 1000);
+
+const minutos = (ms: number): number => ms / 60_000;
 
 interface ArchivoMultipart {
   nombre: string;
@@ -39,7 +47,7 @@ export function CuerpoMultipart({ dto, descripcion, archivos }: OpcionesMultipar
     ApiExtraModels(dto),
     ApiBody({
       required: true,
-      description: `${descripcion} El campo \`datos\` es un texto JSON con la forma de ${dto.name}. Cada archivo pesa como máximo 20 MB y el envío completo, 100 MB.`,
+      description: `${descripcion} El campo \`datos\` es un texto JSON con la forma de ${dto.name}. Cada archivo pesa como máximo ${MB_POR_ARCHIVO} MB y el envío completo, ${MB_POR_ENVIO} MB.`,
       schema: { type: 'object', required: ['datos', ...archivos.filter((a) => a.obligatorio).map((a) => a.nombre)], properties: propiedades },
       encoding: { datos: { contentType: 'application/json' } },
     }),
@@ -52,16 +60,17 @@ export function RespuestaDeError(estado: 400 | 401 | 403 | 404 | 409 | 413 | 429
   return ApiResponse({ status: estado, description: descripcion, type: RespuestaErrorDoc });
 }
 
-const MENSAJE_LIMITE_POR_IP = 'Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta).';
+const mensajeLimitePorIp = (limite: number, ventanaMs: number): string =>
+  `Más de ${limite} solicitudes desde esta conexión en ${minutos(ventanaMs)} minutos (límite por IP, distinto del bloqueo de la cuenta).`;
 
-/** 429 del límite por IP de las rutas de acceso (LimitePorIpGuard). */
-export const LimitePorIpDocumentado = (): MethodDecorator => RespuestaDeError(429, MENSAJE_LIMITE_POR_IP);
+/** 429 del límite por IP de las rutas de acceso (LimitePorIpGuard), con el límite y la ventana que declara la ruta en @Throttle. */
+export const LimitePorIpDocumentado = (limite: number, ventanaMs: number): MethodDecorator => RespuestaDeError(429, mensajeLimitePorIp(limite, ventanaMs));
 
 /** 429 de las rutas que verifican una contraseña: la cuenta bloqueada o el límite por IP. */
-export function BloqueoOLimiteDocumentado(): MethodDecorator {
+export function BloqueoOLimiteDocumentado(limite: number, ventanaMs: number): MethodDecorator {
   return ApiResponse({
     status: 429,
-    description: `La cuenta quedó bloqueada 15 minutos tras cinco intentos fallidos (\`bloqueadoHasta\` y cabecera Retry-After), o bien: ${MENSAJE_LIMITE_POR_IP}`,
+    description: `La cuenta quedó bloqueada ${minutos(DURACION_BLOQUEO_MS)} minutos tras ${MAX_INTENTOS} intentos fallidos (\`bloqueadoHasta\` y cabecera Retry-After), o bien: ${mensajeLimitePorIp(limite, ventanaMs)}`,
     schema: { oneOf: [{ $ref: getSchemaPath(RespuestaCuentaBloqueadaDoc) }, { $ref: getSchemaPath(RespuestaErrorDoc) }] },
   });
 }
@@ -75,7 +84,7 @@ export function DatosInvalidosOLimite(descripcion: string): MethodDecorator {
 export function ErroresDeSubida(): MethodDecorator {
   return applyDecorators(
     DatosInvalidosOLimite('Datos o archivos inválidos: un mensaje por campo en `errores` (incluidos `datos` y cada archivo), o un límite de la subida, como un campo o un archivo de más (solo `message`).'),
-    RespuestaDeError(413, 'Un archivo supera los 20 MB o el envío completo, los 100 MB.'),
+    RespuestaDeError(413, `Un archivo supera los ${MB_POR_ARCHIVO} MB o el envío completo, los ${MB_POR_ENVIO} MB.`),
   );
 }
 

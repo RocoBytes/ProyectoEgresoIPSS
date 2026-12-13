@@ -3,7 +3,7 @@ import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestj
 import type { DetalleReunion, RespuestaListadoReuniones, RespuestaReunionCreada } from '@ipss/shared';
 import { Roles, TODOS_LOS_ROLES } from '../acceso/roles';
 import { UsuarioActual, type UsuarioAutenticado } from '../acceso/usuario-autenticado';
-import { SubidaEvidenciasInterceptor } from '../evidencias/subida-evidencias.interceptor';
+import { MAXIMO_FOTOS, SubidaEvidenciasInterceptor } from '../evidencias/subida-evidencias.interceptor';
 import { CuerpoMultipart, ErroresDeSubida, ParametroId, RespuestaDeError } from '../openapi/decoradores';
 import { DatosReunionDto } from './dto/datos-reunion.dto';
 import { ListarReunionesDto } from './dto/listar-reuniones.dto';
@@ -44,7 +44,7 @@ export class ReunionesController {
     descripcion: 'Reunión con su acta y sus fotos.',
     archivos: [
       { nombre: 'acta', descripcion: 'Acta de la reunión en PDF.', obligatorio: true, maximo: 1 },
-      { nombre: 'fotos', descripcion: 'Fotos de la reunión: JPG o PNG.', obligatorio: false, maximo: 10 },
+      { nombre: 'fotos', descripcion: 'Fotos de la reunión: JPG o PNG.', obligatorio: false, maximo: MAXIMO_FOTOS },
     ],
   })
   @ApiCreatedResponse({ description: '`RespuestaReunionCreada` de @ipss/shared.' })
