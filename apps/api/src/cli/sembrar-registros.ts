@@ -6,7 +6,7 @@ import { aFechaBd } from '../comun/fecha-texto';
 import { SUBDIRECTORIO_ENTRANTES, DiscoLocal } from '../evidencias/disco-local';
 import { sha256DeArchivo } from '../evidencias/validador-archivos';
 import type { PrismaClient } from '../generated/prisma/client';
-import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from './datos-reuniones-ejemplo';
+import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, type ReunionEjemplo, USUARIOS_INACTIVOS_EJEMPLO } from './datos-reuniones-ejemplo';
 
 export interface ResumenRegistros {
   usuariosInactivos: number;
@@ -92,15 +92,36 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
     return fila.id;
   };
 
+  const sectorId = (nombre: string): string => {
+    const id = ids.sectores.get(nombre);
+    if (id === undefined) throw new Error(`La semilla referencia el sector "${nombre}", que no existe`);
+    return id;
+  };
+  // El histórico guarda su texto libre; una reunión estructurada se guarda igual que al crearla por la API:
+  // sector, texto libre vacío y participantes en el orden escrito.
+  const datosDeParticipantes = (s: ReunionEjemplo) =>
+    s.estructurados === undefined
+      ? { participantes: s.participantes }
+      : {
+          sectorId: sectorId(s.sector),
+          participantes: [],
+          participantesEstructurados: { create: s.estructurados.map((p, orden) => ({ orden, nombre: p.nombre, tipoVinculo: p.tipoVinculo, profesion: p.profesion ?? null, cargo: p.cargo ?? null, organizacion: p.organizacion ?? null })) },
+        };
+
   let reuniones = 0;
   let registros = 0;
   for (const s of REUNIONES_EJEMPLO) {
     // Idempotencia: una sesión con la misma fecha e instancia ya está sembrada.
-    if ((await prisma.reunion.count({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia } })) > 0) continue;
+    const existente = await prisma.reunion.findFirst({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia }, select: { id: true, _count: { select: { participantesEstructurados: true } } } });
+    if (existente !== null) {
+      // Las bases sembradas antes de los participantes estructurados tienen estas reuniones en texto libre: se completan una vez.
+      if (s.estructurados !== undefined && existente._count.participantesEstructurados === 0) await prisma.reunion.update({ where: { id: existente.id }, data: datosDeParticipantes(s) });
+      continue;
+    }
     const canal = await prisma.canal.findUniqueOrThrow({ where: { nombre: s.canal }, select: { id: true } });
     const procedenciaId = await procedenciaDe(s.canal);
     const autor = usuarioId(s.creadoPor);
-    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, participantes: s.participantes, creadoPor: autor }, select: { id: true } });
+    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, ...datosDeParticipantes(s), creadoPor: autor }, select: { id: true } });
     await guardar(s.acta, autor, reunion.id);
     for (const foto of s.fotos) await guardar(foto, autor, reunion.id);
     reuniones += 1;

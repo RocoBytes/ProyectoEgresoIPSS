@@ -43,5 +43,5 @@ export type {
   TipoVinculo,
   VinculosReunion,
 } from './reuniones.js';
-export type { ConteoPorEstado, IndicadoresPanel, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, RespuestaPanel } from './reportes.js';
+export type { ConteoPorEstado, IndicadoresPanel, PanelAjuste, PanelAnio, PanelGrupo, PanelMes, PanelProcedencia, PanelTipoModificacion, PanelVinculo, RespuestaPanel } from './reportes.js';
 export type { DatosMallaNueva, RespuestaMallas, VersionMallaListada } from './mallas.js';

@@ -1,3 +1,5 @@
+import type { TipoVinculo } from './reuniones.js';
+
 /** Registros por estado. «abiertos» incluye los vencidos. */
 export interface ConteoPorEstado {
   cerrados: number;
@@ -57,6 +59,12 @@ export interface PanelGrupo extends ConteoPorEstado {
   total: number;
 }
 
+/** Participantes de las reuniones de origen de los ajustes filtrados, contados una vez por reunión. */
+export interface PanelVinculo {
+  tipoVinculo: TipoVinculo;
+  total: number;
+}
+
 export interface PanelAjuste {
   id: string;
   correlativo: string;
@@ -81,5 +89,9 @@ export interface RespuestaPanel {
   porProcedencia: PanelProcedencia[];
   porTipoModificacion: PanelTipoModificacion[];
   porGrupo: PanelGrupo[];
+  /** De mayor a menor; los empates siguen el orden del tipo `tipo_vinculo`. */
+  porVinculo: PanelVinculo[];
+  /** Reuniones de origen sin participantes estructurados: las del histórico, con texto libre. */
+  reunionesSinClasificar: number;
   ultimosAjustes: PanelAjuste[];
 }

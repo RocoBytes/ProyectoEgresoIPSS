@@ -76,6 +76,11 @@ const panel2026: RespuestaPanel = {
     { tipo: 'SECTOR', id: 's1', nombre: 'Tecnologías', cerrados: 2, abiertos: 6, anulados: 0, total: 8 },
     { tipo: 'SECTOR', id: 's2', nombre: 'Salud', cerrados: 2, abiertos: 3, anulados: 1, total: 6 },
   ],
+  porVinculo: [
+    { tipoVinculo: 'EMPLEADOR', total: 9 },
+    { tipoVinculo: 'ACADEMICO', total: 3 },
+  ],
+  reunionesSinClasificar: 2,
   ultimosAjustes: [
     {
       id: 'r9',
@@ -101,6 +106,8 @@ const vacio: RespuestaPanel = {
   porProcedencia: [],
   porTipoModificacion: [],
   porGrupo: [],
+  porVinculo: [],
+  reunionesSinClasificar: 0,
   ultimosAjustes: [],
 };
 
@@ -161,6 +168,24 @@ describe('PaginaPanel', () => {
     expect(within(tabla).getByRole('rowheader', { name: '2025' })).toBeTruthy();
     expect(within(tabla).getByRole('cell', { name: '14' })).toBeTruthy();
     expect(within(tabla).getByRole('cell', { name: '5' })).toBeTruthy();
+  });
+
+  it('los participantes de las reuniones de origen se muestran por vínculo, informan y no navegan', async () => {
+    preparar('/', { '': panel2026 });
+    const tarjeta = (await screen.findByRole('heading', { name: 'Participantes de las reuniones de origen' })).parentElement;
+    if (tarjeta === null) throw new Error('La tarjeta de participantes no está en el panel');
+    expect(within(tarjeta).getAllByTitle(/participantes/).map((f) => f.textContent)).toEqual(['Empleador9', 'Académico3']);
+    expect(within(tarjeta).getByTitle('Empleador: 9 participantes, 75 % de los clasificados.')).toBeTruthy();
+    expect(within(tarjeta).queryAllByRole('button')).toEqual([]);
+    expect(within(tarjeta).getByText('2 reuniones del histórico con participantes sin clasificar')).toBeTruthy();
+  });
+
+  it('sin participantes clasificados la tarjeta lo dice y no menciona el histórico', async () => {
+    preparar('/', { '': { ...panel2026, porVinculo: [], reunionesSinClasificar: 0 } });
+    const tarjeta = (await screen.findByRole('heading', { name: 'Participantes de las reuniones de origen' })).parentElement;
+    if (tarjeta === null) throw new Error('La tarjeta de participantes no está en el panel');
+    expect(within(tarjeta).getByText('Sin participantes clasificados en las reuniones de origen de estos ajustes.')).toBeTruthy();
+    expect(within(tarjeta).queryByText(/histórico/)).toBeNull();
   });
 
   it('un clic en la procedencia abre el listado con el año y la procedencia', async () => {
