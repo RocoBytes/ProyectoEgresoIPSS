@@ -11,7 +11,7 @@ export interface UsuarioAutenticado {
 declare module 'express-serve-static-core' {
   interface Request {
     usuario?: UsuarioAutenticado;
-    /** Familia de refresh tokens de la sesión que hace la petición (la claim `sid` del JWT). */
+    /** Familia de refresh tokens de la sesión que hace la petición: `familia` de las claims que verificó el guard. */
     familiaSesion?: string;
   }
 }

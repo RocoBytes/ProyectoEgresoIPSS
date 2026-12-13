@@ -7,7 +7,7 @@ import { RELOJ, type Reloj } from '../comun/reloj';
 import { AccesoService, type CredencialesDeSesion } from './acceso.service';
 import { MENSAJE_SESION_INVALIDA } from './autenticacion.guard';
 import { COOKIE_RENOVACION, borrarCookies, fijarCookieAcceso, fijarCookieRenovacion } from './cookies';
-import { CambiarClaveDto, CLAVE_ACTUAL_INCORRECTA, CLAVE_NUEVA_IGUAL } from './dto/cambiar-clave.dto';
+import { CambiarClaveDto, POLITICA_CLAVE } from './dto/cambiar-clave.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { LimitePorIpGuard } from './limite-por-ip.guard';
 import { Publica, Roles, TODOS_LOS_ROLES } from './roles';
@@ -84,9 +84,9 @@ export class AccesoController {
       case 'ok':
         return;
       case 'igual':
-        throw errorDeCampo('claveNueva', CLAVE_NUEVA_IGUAL);
+        throw errorDeCampo('claveNueva', POLITICA_CLAVE.mensajes.nuevaIgual);
       case 'incorrecta':
-        throw errorDeCampo('claveActual', CLAVE_ACTUAL_INCORRECTA);
+        throw errorDeCampo('claveActual', POLITICA_CLAVE.mensajes.actualIncorrecta);
       case 'sin-sesion':
         throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
       case 'bloqueada':

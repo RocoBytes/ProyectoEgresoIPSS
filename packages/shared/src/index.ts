@@ -9,6 +9,7 @@ export type {
   Alcance,
   CambioClave,
   ErrorValidacion,
+  PoliticaClave,
   ReferenciaNombrada,
   RespuestaErrorValidacion,
   RespuestaCredencialesIncorrectas,

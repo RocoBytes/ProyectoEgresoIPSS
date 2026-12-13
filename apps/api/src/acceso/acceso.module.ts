@@ -12,7 +12,8 @@ import { RolesGuard } from './roles.guard';
 import { TokensService } from './tokens.service';
 
 @Module({
-  // El límite por IP se aplica solo en /ingresar (con @UseGuards); estos valores son el respaldo del @Throttle de esa ruta.
+  // El límite por IP se aplica, con @UseGuards, en /ingresar y /cambiar-clave (que verifican contraseñas) y en /renovar y
+  // /salir (con un tope mayor). Cada ruta fija el suyo con @Throttle; estos valores son solo el respaldo.
   imports: [ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ttl: 15 * 60_000, limit: 20 }] })],
   controllers: [AccesoController],
   providers: [

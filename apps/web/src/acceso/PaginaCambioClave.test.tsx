@@ -95,6 +95,30 @@ describe('PaginaCambioClave: validación del formulario', () => {
     });
   });
 
+  it('cuenta los caracteres como la API: 13 letras y un emoji son 14 y no alcanzan', async () => {
+    const api = conSesion();
+    await abrir();
+    const casi = `${'a'.repeat(13)}😀`;
+    // 15 unidades UTF-16, pero 14 caracteres para la API (class-validator cuenta el par sustituto como uno).
+    expect(casi.length).toBe(15);
+    escribir('Demo-2026', casi);
+    guardar();
+    expect(await screen.findByText('Usa al menos 15 caracteres.')).toBeDefined();
+    expect(cambios(api)).toEqual([]);
+  });
+
+  it('cuenta los caracteres como la API: un selector de variante no suma, así 13 letras y ☺️ no alcanzan', async () => {
+    const api = conSesion();
+    await abrir();
+    const casi = `${'a'.repeat(13)}☺️`;
+    // 15 puntos de código, pero la API descuenta el selector de variante U+FE0F: son 14.
+    expect(Array.from(casi)).toHaveLength(15);
+    escribir('Demo-2026', casi);
+    guardar();
+    expect(await screen.findByText('Usa al menos 15 caracteres.')).toBeDefined();
+    expect(cambios(api)).toEqual([]);
+  });
+
   it('rechaza una contraseña nueva de más de 256 caracteres', async () => {
     const api = conSesion();
     await abrir();
