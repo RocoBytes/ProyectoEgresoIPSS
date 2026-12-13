@@ -79,3 +79,4 @@ T1 va en el PR 1 (cambio voluntario) y T2 en el PR 2 (cambio obligatorio).
   - Se corrigieron dos comentarios y se agregó una prueba del reintento de `RutaConSesion`.
   - Quedan fuera, como observaciones: dos cambios simultáneos en la misma sesión, y un ingreso con la clave anterior en medio del cambio. Ese último patrón ya existe en `restablecerClave`.
   - Siguiente paso: el PR 1 y luego T2.
+- **L7:** El PR 1 (#22) se mergeó como `9221972`, con la CI en verde en el PR y en `main`. T2 sigue en la rama `feat/cambio-de-clave-obligatorio`, creada desde `main`.

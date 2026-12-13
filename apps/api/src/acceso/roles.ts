@@ -14,3 +14,11 @@ export const Roles = (...roles: Rol[]): MethodDecorator & ClassDecorator => SetM
  * con la cookie de renovación y no con el JWT (que puede haber vencido justo cuando se renueva).
  */
 export const Publica = (): MethodDecorator & ClassDecorator => SetMetadata(CLAVE_PUBLICA, true);
+
+export const CLAVE_ADMITE_CLAVE_TEMPORAL = 'ipss:admite-clave-temporal';
+
+/**
+ * Rutas con sesión que una cuenta con clave temporal puede usar antes de cambiarla: solo /yo y
+ * /cambiar-clave (ADR 0025). Las demás le responden 403 `CAMBIO_DE_CLAVE_PENDIENTE`.
+ */
+export const AdmiteClaveTemporal = (): MethodDecorator & ClassDecorator => SetMetadata(CLAVE_ADMITE_CLAVE_TEMPORAL, true);

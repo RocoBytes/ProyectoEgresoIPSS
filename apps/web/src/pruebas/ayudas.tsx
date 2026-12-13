@@ -26,6 +26,7 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Dirección Sectorial',
     alcance: { descripcion: 'Tecnologías e Ingeniería', sectores: [], carreras: [] },
     puedeCrear: true,
+    debeCambiarClave: false,
   },
   DIRECTOR_CARRERA: {
     id: '2',
@@ -35,6 +36,7 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Dirección de Carrera',
     alcance: { descripcion: 'Ingeniería en Informática', sectores: [], carreras: [] },
     puedeCrear: true,
+    debeCambiarClave: false,
   },
   ASEGURAMIENTO_CALIDAD: {
     id: '3',
@@ -44,6 +46,7 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Aseguramiento de la Calidad',
     alcance: { descripcion: 'Todas las carreras (solo consulta)', sectores: [], carreras: [] },
     puedeCrear: false,
+    debeCambiarClave: false,
   },
 };
 

@@ -87,7 +87,9 @@ La carga es una sola transacción: si la planilla tiene errores se informan todo
 docker compose exec -T api node dist/cli/usuarios.js crear --correo ana.perez@instituto.cl --nombre "Ana Pérez" --rol DIRECTOR_SECTORIAL --sector "Tecnologías"
 ```
 
-Roles: `DIRECTOR_SECTORIAL` (con `--sector`, repetible), `DIRECTOR_CARRERA` (con `--carrera`, repetible) y `ASEGURAMIENTO_CALIDAD`. El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro. Todavía no existe el cambio de clave por el usuario; para una clave nueva o un bloqueo, `usuarios restablecer-clave --correo ...`. También existen `desactivar`, `activar` y `listar`. Nada se borra: una cuenta se desactiva.
+Roles: `DIRECTOR_SECTORIAL` (con `--sector`, repetible), `DIRECTOR_CARRERA` (con `--carrera`, repetible) y `ASEGURAMIENTO_CALIDAD`. El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro. Para una clave nueva o un bloqueo, `usuarios restablecer-clave --correo ...`. También existen `desactivar`, `activar` y `listar`. Nada se borra: una cuenta se desactiva.
+
+**Cambio de clave obligatorio (ADR 0025).** Una cuenta creada con `crear` o con la clave restablecida por `restablecer-clave` queda marcada: la persona ingresa con la clave temporal y la aplicación la lleva a «Cambia tu contraseña», sin dejarla usar nada más hasta elegir una propia (al menos 15 caracteres). Mientras tanto la API responde 403 a todo salvo el perfil y el cambio de clave. `listar` muestra la columna `CLAVE`: `temporal` si el cambio está pendiente, `propia` si ya la cambió. Después, cada persona puede volver a cambiarla desde «Cambiar contraseña» en el menú de usuario.
 
 ## Respaldos
 
@@ -108,6 +110,8 @@ Roles: `DIRECTOR_SECTORIAL` (con `--sector`, repetible), `DIRECTOR_CARRERA` (con
 3. `docker compose up -d --wait`
 
 Las migraciones de base corren solas en el servicio `migrar` antes de que arranque la API. Conviene confirmar antes que existe un respaldo reciente. Para volver atrás, restaurar `VERSION` y, si hubo migraciones, el respaldo anterior.
+
+Al actualizar a la versión que trae el cambio de clave obligatorio, la migración marca **todas las cuentas existentes**, porque ninguna contraseña actual la eligió su dueño: todas las entregó un operador. Cada persona tendrá que cambiarla en su próximo ingreso, con la clave que ya tiene. Conviene avisarlo antes. Si alguien la olvidó, `usuarios restablecer-clave --correo ...` le da una temporal nueva.
 
 ## Registros y soporte
 

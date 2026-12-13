@@ -10,7 +10,7 @@ import { COOKIE_RENOVACION, borrarCookies, fijarCookieAcceso, fijarCookieRenovac
 import { CambiarClaveDto, POLITICA_CLAVE } from './dto/cambiar-clave.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { LimitePorIpGuard } from './limite-por-ip.guard';
-import { Publica, Roles, TODOS_LOS_ROLES } from './roles';
+import { AdmiteClaveTemporal, Publica, Roles, TODOS_LOS_ROLES } from './roles';
 import { FamiliaSesion, UsuarioActual, type UsuarioAutenticado } from './usuario-autenticado';
 
 const LIMITE_POR_IP = 20;
@@ -68,6 +68,8 @@ export class AccesoController {
 
   // Exige sesión, y además el mismo límite por IP que el ingreso: verifica una contraseña, así que
   // es otra puerta para probarlas. Los fallos cuentan en el bloqueo de la cuenta (ADR 0025).
+  // Admite una clave temporal: es justamente la salida de ese estado.
+  @AdmiteClaveTemporal()
   @Roles(...TODOS_LOS_ROLES)
   @UseGuards(LimitePorIpGuard)
   @Throttle({ default: { limit: LIMITE_POR_IP, ttl: VENTANA_POR_IP_MS } })
@@ -119,6 +121,8 @@ export class AccesoController {
     borrarCookies(respuesta);
   }
 
+  // Admite una clave temporal: la web necesita saber que la cuenta debe cambiarla (`debeCambiarClave`).
+  @AdmiteClaveTemporal()
   @Roles(...TODOS_LOS_ROLES)
   @Get('yo')
   async yo(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilUsuario> {
