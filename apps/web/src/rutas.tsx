@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router';
+import { PaginaCambioClave } from './acceso/PaginaCambioClave';
 import { PaginaIngreso } from './acceso/PaginaIngreso';
+import { RutaConSesion } from './acceso/RutaConSesion';
 import { ErrorDeRuta } from './comun/ErrorDeRuta';
 import { PaginaNoEncontrada } from './comun/PaginaNoEncontrada';
 import { RutaProtegida } from './comun/RutaProtegida';
@@ -19,6 +21,12 @@ const errorElement = <ErrorDeRuta />;
 export const rutasApp: RouteObject[] = [
   { path: '/ingresar', element: <PaginaIngreso />, errorElement },
   { path: '/estado', element: <PaginaSalud />, errorElement },
+  // Exige sesión pero va fuera del menú lateral, con el estilo del ingreso (ADR 0025).
+  {
+    element: <RutaConSesion />,
+    errorElement,
+    children: [{ path: '/cambiar-clave', element: <PaginaCambioClave />, errorElement }],
+  },
   {
     element: <RutaProtegida />,
     errorElement,

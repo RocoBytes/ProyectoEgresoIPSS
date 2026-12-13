@@ -7,6 +7,7 @@ import { ErrorApi } from '../api/cliente';
 import { useToast } from '../comun/Toasts';
 import { destinoSeguro } from './destino';
 import { esquemaIngreso, type ValoresIngreso } from './esquemaIngreso';
+import { formatoHora } from './formatoHora';
 import { CLAVE_SESION, ingresar } from './sesion';
 import { VistaIngreso, type AvisoIngreso } from './VistaIngreso';
 
@@ -15,14 +16,6 @@ type EstadoAviso =
   | { tipo: 'bloqueo'; hasta: number }
   | { tipo: 'limite'; mensaje: string }
   | { tipo: 'fallo' };
-
-// La hora se muestra en la zona de la institución, sin depender del equipo del usuario.
-const formatoHora = new Intl.DateTimeFormat('es-CL', {
-  timeZone: 'America/Santiago',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
 
 function dos(numero: number): string {
   return String(numero).padStart(2, '0');
