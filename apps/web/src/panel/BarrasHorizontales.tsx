@@ -9,6 +9,8 @@ export interface FilaBarra {
   detalle: string;
   /** Segmentos apilados por estado; si falta, la barra es de un solo tono. */
   segmentos?: Array<{ color: string; valor: number }>;
+  /** Porcentaje a la vista junto al total; si falta, solo se muestra el total. */
+  porcentaje?: number;
 }
 
 interface Props {
@@ -19,6 +21,8 @@ interface Props {
 }
 
 const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items-center gap-3 rounded-xs p-2 text-left';
+// Cada fila es su propia cuadrícula: la columna de la cifra tiene ancho fijo para que las barras sigan alineadas.
+const FILA_CON_PORCENTAJE = cn(FILA, 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem]');
 
 /**
  * Barras horizontales en HTML: el ancho es proporcional al mayor valor. Con `alElegir` cada barra es un botón
@@ -27,12 +31,13 @@ const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items
 export function BarrasHorizontales({ filas, alElegir, vacio }: Props) {
   if (filas.length === 0) return <p className="text-texto-2">{vacio}</p>;
   const maximo = Math.max(1, ...filas.map((f) => f.total));
+  const fila = filas.some((f) => f.porcentaje !== undefined) ? FILA_CON_PORCENTAJE : FILA;
   return (
     <ul className="grid gap-0.5">
       {filas.map((f) => (
         <li key={f.clave}>
           {alElegir === undefined ? (
-            <div title={f.detalle} className={FILA}>
+            <div title={f.detalle} className={fila}>
               <Contenido fila={f} maximo={maximo} />
             </div>
           ) : (
@@ -42,7 +47,7 @@ export function BarrasHorizontales({ filas, alElegir, vacio }: Props) {
               onClick={() => {
                 alElegir(f.clave);
               }}
-              className={cn(FILA, 'cursor-pointer hover:bg-superficie-2')}
+              className={cn(fila, 'cursor-pointer hover:bg-superficie-2')}
             >
               <Contenido fila={f} maximo={maximo} />
             </button>
@@ -70,7 +75,13 @@ function Contenido({ fila: f, maximo }: { fila: FilaBarra; maximo: number }) {
           </span>
         )}
       </span>
-      <b className="text-right text-navy tabular-nums">{f.total}</b>
+      {f.porcentaje === undefined ? (
+        <b className="text-right text-navy tabular-nums">{f.total}</b>
+      ) : (
+        <span className="text-right whitespace-nowrap tabular-nums">
+          <b className="text-navy">{f.total}</b> <span className="text-[13px] text-texto-2">· {f.porcentaje} %</span>
+        </span>
+      )}
     </>
   );
 }

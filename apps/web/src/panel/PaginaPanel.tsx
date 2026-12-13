@@ -158,6 +158,7 @@ function Contenido({ datos, sector, carrera, procedencia, nombreSector, nombreCa
     clave: v.tipoVinculo,
     nombre: ETIQUETAS_VINCULO[v.tipoVinculo],
     total: v.total,
+    porcentaje: porcentaje(v.total, participantes),
     detalle: `${ETIQUETAS_VINCULO[v.tipoVinculo]}: ${plural(v.total, 'participante', 'participantes')}, ${String(porcentaje(v.total, participantes))} % de los clasificados.`,
   }));
   // El tipo de las filas manda: describe los datos mostrados, no el filtro que el usuario acaba de elegir.
