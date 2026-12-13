@@ -7,7 +7,7 @@ test('Paula solo consulta: no ve acciones y descarga el acta', async ({ page }) 
   await ingresar(page, PAULA);
   const navegacion = page.getByRole('navigation', { name: 'Secciones' });
   await expect(navegacion.getByRole('link', { name: 'Registros' })).toBeVisible();
-  await expect(navegacion.getByRole('link', { name: 'Nueva sesión' })).toHaveCount(0);
+  await expect(navegacion.getByRole('link', { name: 'Nuevo ajuste' })).toHaveCount(0);
 
   await abrirPrimerRegistro(page, 'estado=ABIERTO');
   await expect(page.getByText('Solo consulta')).toBeVisible();

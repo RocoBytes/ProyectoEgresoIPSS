@@ -37,13 +37,13 @@ class ControladorPruebas {
 
   @Post('editar-cerrado/:id')
   async editarCerrado(@Param('id', ParseUUIDPipe) id: string, @Query('via') via?: string): Promise<void> {
-    if (via === 'sql') await this.prisma.$executeRaw`UPDATE registro SET descripcion = 'cambio' WHERE id = ${id}::uuid`;
-    else await this.prisma.registro.update({ where: { id }, data: { descripcion: 'cambio' } });
+    if (via === 'sql') await this.prisma.$executeRaw`UPDATE registro SET retroalimentacion = 'cambio' WHERE id = ${id}::uuid`;
+    else await this.prisma.registro.update({ where: { id }, data: { retroalimentacion: 'cambio' } });
   }
 
   @Post('actualizar-inexistente')
   async actualizarInexistente(): Promise<void> {
-    await this.prisma.registro.update({ where: { id: randomUUID() }, data: { descripcion: 'x' } });
+    await this.prisma.registro.update({ where: { id: randomUUID() }, data: { retroalimentacion: 'x' } });
   }
 
   @Post('canal-duplicado')
@@ -51,13 +51,13 @@ class ControladorPruebas {
     await this.prisma.canal.create({ data: { nombre } });
   }
 
-  @Post('registro-sin-carrera/:sesionId/:usuarioId')
+  @Post('registro-sin-carrera/:reunionId/:usuarioId')
   async registroSinCarrera(
-    @Param('sesionId', ParseUUIDPipe) sesionId: string,
+    @Param('reunionId', ParseUUIDPipe) reunionId: string,
     @Param('usuarioId', ParseUUIDPipe) usuarioId: string,
   ): Promise<void> {
     await this.prisma.registro.create({
-      data: { sesionId, carreraId: randomUUID(), nivelImpacto: 'RECURSO', descripcion: 'd', fechaComprometida: new Date('2026-12-01'), actualizadoPor: usuarioId },
+      data: { reunionId, carreraId: randomUUID(), nivelImpacto: 'RECURSO', retroalimentacion: 'd', fechaSolicitud: new Date('2026-12-01'), fechaComprometida: new Date('2026-12-01'), actualizadoPor: usuarioId },
     });
   }
 
@@ -75,7 +75,7 @@ class ControladorPruebas {
 interface Fixtures {
   registroAbiertoId: string;
   registroCerradoId: string;
-  sesionId: string;
+  reunionId: string;
   usuarioId: string;
   nombreCanal: string;
 }
@@ -100,15 +100,15 @@ async function crearFixtures(): Promise<Fixtures> {
       `INSERT INTO usuario (correo, nombre, hash_contrasena, rol) VALUES ($1, 'Usuario de prueba', '$argon2id$hash-de-prueba', 'DIRECTOR_SECTORIAL') RETURNING id`,
       [`${sufijo}@ejemplo.cl`],
     );
-    const sesionId = await insertar(
-      `INSERT INTO sesion (canal_id, fecha, instancia, creado_por) VALUES ($1, '2026-11-01', 'instancia', $2) RETURNING id`,
+    const reunionId = await insertar(
+      `INSERT INTO reunion (canal_id, fecha, instancia, creado_por) VALUES ($1, '2026-11-01', 'instancia', $2) RETURNING id`,
       [canalId, usuarioId],
     );
     const nuevoRegistro = (): Promise<string> =>
       insertar(
-        `INSERT INTO registro (sesion_id, carrera_id, nivel_impacto, descripcion, fecha_comprometida, actualizado_por)
-         VALUES ($1, $2, 'PERFIL_INGRESO', 'descripcion', '2026-12-01', $3) RETURNING id`,
-        [sesionId, carreraId, usuarioId],
+        `INSERT INTO registro (reunion_id, carrera_id, nivel_impacto, retroalimentacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+         VALUES ($1, $2, 'PERFIL_INGRESO', 'descripcion de prueba', '2026-11-01', '2026-12-01', $3) RETURNING id`,
+        [reunionId, carreraId, usuarioId],
       );
     const registroAbiertoId = await nuevoRegistro();
     const registroCerradoId = await nuevoRegistro();
@@ -118,10 +118,10 @@ async function crearFixtures(): Promise<Fixtures> {
       ['a'.repeat(64), `ruta-${sufijo}`, usuarioId],
     );
     await cliente.query(
-      `UPDATE registro SET estado = 'CERRADO', fecha_efectiva = '2026-12-02', evidencia_cierre_id = $1 WHERE id = $2`,
+      `UPDATE registro SET estado = 'CERRADO', fecha_aplicacion = '2026-12-02', evidencia_cierre_id = $1 WHERE id = $2`,
       [evidenciaId, registroCerradoId],
     );
-    return { registroAbiertoId, registroCerradoId, sesionId, usuarioId, nombreCanal };
+    return { registroAbiertoId, registroCerradoId, reunionId, usuarioId, nombreCanal };
   } finally {
     await cliente.end();
   }
@@ -198,7 +198,7 @@ describe('traducción de errores de la base y de la entrada (e2e contra PostgreS
   });
 
   it('P2003 (carrera inexistente) responde 409', async () => {
-    const r = await enviar('POST', `registro-sin-carrera/${fx.sesionId}/${fx.usuarioId}`);
+    const r = await enviar('POST', `registro-sin-carrera/${fx.reunionId}/${fx.usuarioId}`);
     expect(r.estado).toBe(409);
   });
 

@@ -9,7 +9,7 @@ import { Icono } from '../comun/Icono';
 import { Boton } from '../comun/ui/Boton';
 import { Campo, Selector } from '../comun/ui/Campo';
 import { Pill, Tarjeta } from '../comun/ui/Marcas';
-import { obtenerCatalogos } from '../sesiones/api';
+import { obtenerCatalogos } from '../catalogos/api';
 import { obtenerMallas } from './api';
 import { DialogoMalla } from './DialogoMalla';
 

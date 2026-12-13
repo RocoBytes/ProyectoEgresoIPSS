@@ -15,14 +15,22 @@ export class CatalogosService {
   constructor(private readonly prisma: PrismaService) {}
 
   async catalogos(): Promise<RespuestaCatalogos> {
-    const [sectores, carreras, canales] = await Promise.all([
+    const [sectores, carreras, canales, procedencias, tiposModificacion] = await Promise.all([
       this.prisma.sector.findMany({ select: { id: true, nombre: true } }),
       this.prisma.carrera.findMany({ select: { id: true, nombre: true, sectorId: true } }),
       this.prisma.canal.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
+      this.prisma.procedenciaInformacion.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
+      this.prisma.tipoModificacion.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
     ]);
     // Orden en JS y no en la base: no depende de la colación de PostgreSQL. «Otro» siempre al final.
     ordenarCanales(canales);
-    return { sectores: sectores.sort(porNombre), carreras: carreras.sort(porNombre), canales };
+    return {
+      sectores: sectores.sort(porNombre),
+      carreras: carreras.sort(porNombre),
+      canales,
+      procedencias: procedencias.sort(porNombre),
+      tiposModificacion: tiposModificacion.sort(porNombre),
+    };
   }
 
   async objetosDeCarrera(carreraId: string): Promise<RespuestaObjetosCarrera> {

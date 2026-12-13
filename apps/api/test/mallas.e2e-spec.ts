@@ -87,8 +87,8 @@ describe('/api/mallas (e2e contra PostgreSQL real)', () => {
       const descarga = await llamar(ap.url, 'GET', `/api/evidencias/${r.cuerpo.archivo.id}/descarga`, { cookies: cCal });
       expect(descarga.estado).toBe(200);
       expect(descarga.bytes.equals(PDF)).toBe(true);
-      const ev = await conMigrador((c) => c.query<{ sesion_id: string | null; subido_por: string }>('SELECT sesion_id, subido_por FROM evidencia WHERE id = $1', [r.cuerpo.archivo.id]));
-      expect(ev.rows[0]).toEqual({ sesion_id: null, subido_por: e.sectorial.id });
+      const ev = await conMigrador((c) => c.query<{ reunion_id: string | null; subido_por: string }>('SELECT reunion_id, subido_por FROM evidencia WHERE id = $1', [r.cuerpo.archivo.id]));
+      expect(ev.rows[0]).toEqual({ reunion_id: null, subido_por: e.sectorial.id });
     });
 
     it('un director de carrera sube para su carrera, y la nueva versión aparece como objeto de nivel Malla', async () => {
@@ -148,7 +148,7 @@ describe('/api/mallas (e2e contra PostgreSQL real)', () => {
       const filas = await conMigrador((c) => c.query('SELECT 1 FROM version_malla WHERE carrera_id = $1 AND anio = 2016', [carrera]));
       expect(filas.rowCount).toBe(1);
       // Sin la versión, la evidencia de la subida perdedora tampoco queda: la transacción la deshace.
-      const evidencias = await conMigrador((c) => c.query('SELECT 1 FROM evidencia WHERE nombre_original = $1 AND creado_en > now() - interval \'1 minute\' AND id NOT IN (SELECT archivo_id FROM version_malla) AND sesion_id IS NULL AND subido_por = $2', ['Malla Ñuñoa.pdf', e.sectorial.id]));
+      const evidencias = await conMigrador((c) => c.query('SELECT 1 FROM evidencia WHERE nombre_original = $1 AND creado_en > now() - interval \'1 minute\' AND id NOT IN (SELECT archivo_id FROM version_malla) AND reunion_id IS NULL AND subido_por = $2', ['Malla Ñuñoa.pdf', e.sectorial.id]));
       expect(evidencias.rowCount).toBe(0);
     });
 

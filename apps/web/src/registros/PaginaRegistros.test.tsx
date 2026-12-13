@@ -7,11 +7,14 @@ import { PaginaRegistros } from './PaginaRegistros';
 const fila = (n: number): FilaRegistro => ({
   id: `r${String(n)}`,
   correlativo: `R-2026-${String(n).padStart(3, '0')}`,
-  sesion: { id: 's1', fecha: '2026-05-02' },
+  fechaSolicitud: '2026-05-02',
   carrera: { id: 'c1', nombre: 'Informática' },
+  asignatura: 'Programación',
+  procedencia: 'Comité',
+  tipoModificacion: 'Actualización de contenidos',
   nivelImpacto: 'ASIGNATURA',
   objeto: 'Programación',
-  canal: 'Comité',
+  fechaAplicacion: null,
   fechaComprometida: '2026-06-10',
   estado: 'ABIERTO',
   vencido: n === 1,
@@ -29,7 +32,9 @@ function simular(total: number) {
           respuestaJson(200, {
             sectores: [{ id: 's1', nombre: 'Tecnologías' }],
             carreras: [{ id: 'c1', nombre: 'Informática', sectorId: 's1' }],
-            canales: [{ id: 'k1', nombre: 'Comité' }],
+            canales: [],
+            procedencias: [{ id: 'p1', nombre: 'Comité' }],
+            tiposModificacion: [{ id: 't1', nombre: 'Actualización de contenidos' }],
           }),
         );
       if (url.pathname === '/api/registros/anios') return Promise.resolve(respuestaJson(200, [2026, 2025]));

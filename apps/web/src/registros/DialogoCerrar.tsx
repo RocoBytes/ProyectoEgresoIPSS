@@ -20,7 +20,7 @@ const MENSAJE_COMENTARIO = 'El comentario admite hasta 2.000 caracteres.';
 const MENSAJE_SIN_ARCHIVO = 'Adjunta la evidencia. Sin ella el registro no se puede cerrar.';
 
 interface Valores {
-  fechaEfectiva: string;
+  fechaAplicacion: string;
   comentario: string;
 }
 
@@ -35,28 +35,34 @@ function Contenido({ registro, alCerrar }: Omit<Props, 'abierto'>) {
   const toast = useToast();
   // Se fija al abrir: el máximo del campo y la validación usan el mismo "hoy".
   const [hoy] = useState(hoyEnSantiago);
-  const sesion = registro.sesion.fecha;
+  const solicitud = registro.fechaSolicitud;
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
-  const { register, handleSubmit, setError, formState } = useForm<Valores>({ defaultValues: { fechaEfectiva: hoy, comentario: '' } });
+  const { register, handleSubmit, setError, formState } = useForm<Valores>({
+    defaultValues: { fechaAplicacion: registro.fechaAplicacion ?? hoy, comentario: '' },
+  });
 
   const cerrar = useMutation({
     mutationFn: (v: Valores) => {
       if (archivo === null) throw new Error('Falta la evidencia');
       const comentario = v.comentario.trim();
-      return cerrarRegistro(registro.id, { fechaEfectiva: v.fechaEfectiva, ...(comentario !== '' ? { comentario } : {}) }, archivo);
+      return cerrarRegistro(registro.id, { fechaAplicacion: v.fechaAplicacion, ...(comentario !== '' ? { comentario } : {}) }, archivo);
     },
     onSuccess: async () => {
       toast(`El registro ${registro.correlativo} quedó cerrado.`);
-      await Promise.all([cliente.invalidateQueries({ queryKey: ['registros'] }), cliente.invalidateQueries({ queryKey: ['reportes'] })]);
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: ['registros'] }),
+        cliente.invalidateQueries({ queryKey: ['reportes'] }),
+        cliente.invalidateQueries({ queryKey: ['panel'] }),
+      ]);
       alCerrar();
     },
     onError: (error) => {
       const { campos, general } = traducirErrorApi(error);
       const sobrantes: string[] = [];
       for (const [campo, mensaje] of Object.entries(campos)) {
-        if (campo === 'fechaEfectiva' || campo === 'comentario') setError(campo, { message: mensaje });
+        if (campo === 'fechaAplicacion' || campo === 'comentario') setError(campo, { message: mensaje });
         else if (campo === 'evidencia') setErrorArchivo(mensaje);
         else sobrantes.push(mensaje);
       }
@@ -87,23 +93,23 @@ function Contenido({ registro, alCerrar }: Omit<Props, 'abierto'>) {
       }}
     >
       <p className="text-texto-2">
-        Indica cuándo se hizo efectivo el cambio y adjunta el documento que lo respalda: la malla publicada, el programa actualizado o la resolución.
+        Indica cuándo se aplicó el ajuste y adjunta el documento que lo respalda: la malla publicada, el programa actualizado o la resolución.
       </p>
-      <Campo id="m-efectiva" etiqueta="Fecha efectiva del cambio" className="max-w-60" error={formState.errors.fechaEfectiva?.message}>
+      <Campo id="m-aplicacion" etiqueta="Fecha de aplicación de la modificación" className="max-w-60" error={formState.errors.fechaAplicacion?.message}>
         <Entrada
-          id="m-efectiva"
+          id="m-aplicacion"
           type="date"
-          min={sesion}
+          min={solicitud}
           max={hoy}
-          error={formState.errors.fechaEfectiva?.message}
-          {...register('fechaEfectiva', {
+          error={formState.errors.fechaAplicacion?.message}
+          {...register('fechaAplicacion', {
             validate: (v) =>
               v === ''
-                ? 'Indica la fecha en que el cambio se hizo efectivo.'
+                ? 'Indica la fecha en que el ajuste se aplicó.'
                 : v > hoy
-                  ? 'La fecha efectiva no puede ser posterior a hoy.'
-                  : v < sesion
-                    ? `La fecha efectiva no puede ser anterior a la sesión (${fechaTexto(sesion)}).`
+                  ? 'La fecha de aplicación no puede ser posterior a hoy.'
+                  : v < solicitud
+                    ? `La fecha de aplicación no puede ser anterior a la solicitud (${fechaTexto(solicitud)}).`
                     : true,
           })}
         />

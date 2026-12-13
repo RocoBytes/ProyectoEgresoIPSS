@@ -45,10 +45,10 @@ export class CierreAnulacionService {
       }
       const datos = plainToInstance(CerrarRegistroDto, typeof crudo === 'object' && crudo !== null && !Array.isArray(crudo) ? crudo : {});
       errores.push(...aplanarErrores(await validate(datos, { whitelist: true, forbidNonWhitelisted: true })));
-      if (!errores.some((e) => e.campo === 'fechaEfectiva')) {
-        if (datos.fechaEfectiva > hoyEnSantiago(this.reloj)) errores.push({ campo: 'fechaEfectiva', mensaje: 'La fecha efectiva no puede ser posterior a hoy.' });
-        else if (datos.fechaEfectiva < deFechaBd(registro.sesion.fecha)) {
-          errores.push({ campo: 'fechaEfectiva', mensaje: `La fecha efectiva no puede ser anterior a la sesión (${ddmmaaaa(deFechaBd(registro.sesion.fecha))}).` });
+      if (!errores.some((e) => e.campo === 'fechaAplicacion')) {
+        if (datos.fechaAplicacion > hoyEnSantiago(this.reloj)) errores.push({ campo: 'fechaAplicacion', mensaje: 'La fecha de aplicación no puede ser posterior a hoy.' });
+        else if (datos.fechaAplicacion < deFechaBd(registro.fechaSolicitud)) {
+          errores.push({ campo: 'fechaAplicacion', mensaje: `La fecha de aplicación no puede ser anterior a la solicitud (${ddmmaaaa(deFechaBd(registro.fechaSolicitud))}).` });
         }
       }
 
@@ -62,7 +62,7 @@ export class CierreAnulacionService {
       incorporada = ruta;
       const comentario = datos.comentario === undefined || datos.comentario === '' ? null : datos.comentario;
       return await this.prisma.$transaction(async (tx) => {
-        // Evidencia de cierre: no pertenece a una sesión (sesion_id nulo).
+        // Evidencia de cierre: no pertenece a una reunión (reunion_id nulo).
         const evidencia = await tx.evidencia.create({
           data: { nombreOriginal: validada.nombreOriginal, mime: validada.mime, tamano: validada.tamano, sha256: validada.sha256, ruta, subidoPor: usuario.id },
           select: { id: true },
@@ -70,7 +70,7 @@ export class CierreAnulacionService {
         // Se actualiza por id, no por id+estado: quien pierde una carrera choca con el trigger (409) y no con un 404 engañoso.
         const fila = await tx.registro.update({
           where: { id },
-          data: { estado: 'CERRADO', fechaEfectiva: aFechaBd(datos.fechaEfectiva), evidenciaCierreId: evidencia.id, comentarioCierre: comentario, actualizadoPor: usuario.id },
+          data: { estado: 'CERRADO', fechaAplicacion: aFechaBd(datos.fechaAplicacion), evidenciaCierreId: evidencia.id, comentarioCierre: comentario, actualizadoPor: usuario.id },
           select: { id: true, correlativo: true, estado: true },
         });
         return fila;
@@ -98,7 +98,7 @@ export class CierreAnulacionService {
   private async cargarAbierto(usuario: UsuarioAutenticado, id: string) {
     const registro = await this.prisma.registro.findUnique({
       where: { id },
-      select: { correlativo: true, estado: true, carreraId: true, carrera: { select: { nombre: true } }, sesion: { select: { fecha: true } } },
+      select: { correlativo: true, estado: true, carreraId: true, carrera: { select: { nombre: true } }, fechaSolicitud: true },
     });
     if (registro === null) throw new NotFoundException('No encontramos ese registro');
     if (!(await this.alcance.puedeModificarCarrera(usuario, registro.carreraId))) {

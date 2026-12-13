@@ -10,7 +10,7 @@ const RUTA_CIERRE = 'POST /api/registros/r1/cierre';
 const RUTA_ANULACION = 'POST /api/registros/r1/anulacion';
 
 beforeEach(() => {
-  // Hoy = 13-06-2026 en Santiago; la sesión del detalle base es del 02-05-2026.
+  // Hoy = 13-06-2026 en Santiago; la solicitud del detalle base es del 02-05-2026.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(Date.UTC(2026, 5, 13, 15)));
 });
@@ -58,7 +58,7 @@ describe('botones del detalle', () => {
 
   it.each([
     ['sin permiso de modificación', detalleBase({ permisos: { puedeModificar: false, motivoConsulta: 'Solo consulta.' } })],
-    ['cerrado', detalleBase({ estado: 'CERRADO', fechaEfectiva: '2026-06-10' })],
+    ['cerrado', detalleBase({ estado: 'CERRADO', fechaAplicacion: '2026-06-10' })],
     ['anulado', detalleBase({ estado: 'ANULADO' })],
   ])('no ofrece cerrar ni anular cuando está %s', async (_caso, detalle) => {
     cargar(detalle);
@@ -75,21 +75,21 @@ describe('cerrar un registro', () => {
     montar(rutas, '/registros/r1');
     const dialogo = await abrirCierre();
     // La fecha viene con hoy, así que solo falta la evidencia.
-    expect(screen.getByLabelText<HTMLInputElement>('Fecha efectiva del cambio').value).toBe('2026-06-13');
+    expect(screen.getByLabelText<HTMLInputElement>('Fecha de aplicación de la modificación').value).toBe('2026-06-13');
     enviarCierre();
     expect(await within(dialogo).findByText('Adjunta la evidencia. Sin ella el registro no se puede cerrar.')).toBeTruthy();
 
-    cambiar('Fecha efectiva del cambio', '');
+    cambiar('Fecha de aplicación de la modificación', '');
     enviarCierre();
-    expect(await within(dialogo).findByText('Indica la fecha en que el cambio se hizo efectivo.')).toBeTruthy();
-    cambiar('Fecha efectiva del cambio', '2026-06-14');
+    expect(await within(dialogo).findByText('Indica la fecha en que el ajuste se aplicó.')).toBeTruthy();
+    cambiar('Fecha de aplicación de la modificación', '2026-06-14');
     enviarCierre();
-    expect(await within(dialogo).findByText('La fecha efectiva no puede ser posterior a hoy.')).toBeTruthy();
-    cambiar('Fecha efectiva del cambio', '2026-05-01');
+    expect(await within(dialogo).findByText('La fecha de aplicación no puede ser posterior a hoy.')).toBeTruthy();
+    cambiar('Fecha de aplicación de la modificación', '2026-05-01');
     enviarCierre();
-    expect(await within(dialogo).findByText('La fecha efectiva no puede ser anterior a la sesión (02-05-2026).')).toBeTruthy();
+    expect(await within(dialogo).findByText('La fecha de aplicación no puede ser anterior a la solicitud (02-05-2026).')).toBeTruthy();
 
-    cambiar('Fecha efectiva del cambio', '2026-06-10');
+    cambiar('Fecha de aplicación de la modificación', '2026-06-10');
     cambiar('Comentario (opcional)', 'a'.repeat(2001));
     enviarCierre();
     expect(await within(dialogo).findByText('El comentario admite hasta 2.000 caracteres.')).toBeTruthy();
@@ -116,7 +116,7 @@ describe('cerrar un registro', () => {
         respuestaJson(
           200,
           cerrado
-            ? detalleBase({ estado: 'CERRADO', fechaEfectiva: '2026-06-10', comentarioCierre: 'Publicada' })
+            ? detalleBase({ estado: 'CERRADO', fechaAplicacion: '2026-06-10', comentarioCierre: 'Publicada' })
             : detalleBase(),
         ),
       [RUTA_CIERRE]: () => {
@@ -126,14 +126,14 @@ describe('cerrar un registro', () => {
     });
     montar(rutas, '/registros/r1');
     await abrirCierre();
-    cambiar('Fecha efectiva del cambio', '2026-06-10');
+    cambiar('Fecha de aplicación de la modificación', '2026-06-10');
     adjuntar(archivo('malla.pdf', 5000));
     cambiar('Comentario (opcional)', '  Publicada  ');
     enviarCierre();
 
     expect(await screen.findByText('El registro R-2026-001 quedó cerrado.')).toBeTruthy();
     const formulario = api.cuerpos[api.llamadas.indexOf(RUTA_CIERRE)] as FormData;
-    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaEfectiva: '2026-06-10', comentario: 'Publicada' });
+    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaAplicacion: '2026-06-10', comentario: 'Publicada' });
     expect((formulario.get('evidencia') as File).name).toBe('malla.pdf');
     expect(await screen.findByText('Cerrado · 10-06-2026')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Cerrar el registro R-2026-001' })).toBeNull();
@@ -144,14 +144,14 @@ describe('cerrar un registro', () => {
     const api = cargar(detalleBase(), { [RUTA_CIERRE]: () => respuestaJson(200, { id: 'r1', correlativo: 'R-2026-001', estado: 'CERRADO' }) });
     montar(rutas, '/registros/r1');
     await abrirCierre();
-    // Mismo día que la sesión (02-05-2026): es el límite inferior permitido.
-    cambiar('Fecha efectiva del cambio', '2026-05-02');
+    // Mismo día que la solicitud (02-05-2026): es el límite inferior permitido.
+    cambiar('Fecha de aplicación de la modificación', '2026-05-02');
     cambiar('Comentario (opcional)', `  ${'a'.repeat(2000)}  `);
     adjuntar(archivo('malla.pdf'));
     enviarCierre();
     await screen.findByText('El registro R-2026-001 quedó cerrado.');
     const formulario = api.cuerpos[api.llamadas.indexOf(RUTA_CIERRE)] as FormData;
-    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaEfectiva: '2026-05-02', comentario: 'a'.repeat(2000) });
+    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaAplicacion: '2026-05-02', comentario: 'a'.repeat(2000) });
   });
 
   it('sin comentario no manda el campo', async () => {
@@ -162,7 +162,7 @@ describe('cerrar un registro', () => {
     enviarCierre();
     await screen.findByText('El registro R-2026-001 quedó cerrado.');
     const formulario = api.cuerpos[api.llamadas.indexOf(RUTA_CIERRE)] as FormData;
-    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaEfectiva: '2026-06-13' });
+    expect(JSON.parse(formulario.get('datos') as string)).toEqual({ fechaAplicacion: '2026-06-13' });
   });
 
   it('muestra por campo los errores 400 de la API', async () => {
@@ -170,7 +170,7 @@ describe('cerrar un registro', () => {
       [RUTA_CIERRE]: () =>
         errorDeApi(400, 'La solicitud tiene datos inválidos', {
           errores: [
-            { campo: 'fechaEfectiva', mensaje: 'La fecha efectiva no puede ser posterior a hoy.' },
+            { campo: 'fechaAplicacion', mensaje: 'La fecha de aplicación no puede ser posterior a hoy.' },
             { campo: 'evidencia', mensaje: 'Adjunta una sola evidencia.' },
           ],
         }),
@@ -179,7 +179,7 @@ describe('cerrar un registro', () => {
     const dialogo = await abrirCierre();
     adjuntar(archivo('malla.pdf'));
     enviarCierre();
-    expect(await within(dialogo).findByText('La fecha efectiva no puede ser posterior a hoy.')).toBeTruthy();
+    expect(await within(dialogo).findByText('La fecha de aplicación no puede ser posterior a hoy.')).toBeTruthy();
     expect(within(dialogo).getByText('Adjunta una sola evidencia.')).toBeTruthy();
     expect(screen.queryByText('El registro R-2026-001 quedó cerrado.')).toBeNull();
   });
@@ -214,7 +214,7 @@ describe('cerrar un registro', () => {
     expect(await within(dialogo).findByText('El archivo pesa más de 20 MB. Reduce el archivo o divídelo.')).toBeTruthy();
   });
 
-  it('un 413 con el JSON del proxy también se explica como el tope de 20 MB, no como el del envío de sesión', async () => {
+  it('un 413 con el JSON del proxy también se explica como el tope de 20 MB, no como el del envío de ajuste', async () => {
     cargar(detalleBase(), {
       [RUTA_CIERRE]: () => errorDeApi(413, 'El envío supera los 100 MB en total. Adjunta menos fotos o reduce su tamaño.'),
     });

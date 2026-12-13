@@ -6,12 +6,12 @@ import { aFechaBd } from '../comun/fecha-texto';
 import { SUBDIRECTORIO_ENTRANTES, DiscoLocal } from '../evidencias/disco-local';
 import { sha256DeArchivo } from '../evidencias/validador-archivos';
 import type { PrismaClient } from '../generated/prisma/client';
-import { MALLAS_EJEMPLO, SESIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from './datos-sesiones-ejemplo';
+import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, type ReunionEjemplo, USUARIOS_INACTIVOS_EJEMPLO } from './datos-reuniones-ejemplo';
 
 export interface ResumenRegistros {
   usuariosInactivos: number;
   mallas: number;
-  sesiones: number;
+  reuniones: number;
   registros: number;
 }
 
@@ -38,13 +38,13 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
   await mkdir(entrantes, { recursive: true });
 
   // Los archivos de relleno pasan por el almacenamiento real: mismo camino que una subida (UUID, SHA-256 verificable).
-  const guardar = async (nombre: string, usuarioId: string, sesionId: string | null): Promise<string> => {
+  const guardar = async (nombre: string, usuarioId: string, reunionId: string | null): Promise<string> => {
     const { mime, contenido } = rellenoDe(nombre);
     const temporal = join(entrantes, randomUUID());
     await writeFile(temporal, contenido);
     const sha256 = await sha256DeArchivo(temporal);
     const ruta = await almacenamiento.incorporar(temporal);
-    const fila = await prisma.evidencia.create({ data: { sesionId, nombreOriginal: nombre, mime, tamano: contenido.length, sha256, ruta, subidoPor: usuarioId }, select: { id: true } });
+    const fila = await prisma.evidencia.create({ data: { reunionId, nombreOriginal: nombre, mime, tamano: contenido.length, sha256, ruta, subidoPor: usuarioId }, select: { id: true } });
     return fila.id;
   };
 
@@ -81,33 +81,66 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
     mallas += 1;
   }
 
-  let sesiones = 0;
+  // El histórico guarda su procedencia como una fila inactiva del catálogo: el desplegable nuevo
+  // no la ofrece, pero cada registro viejo queda vinculado y el panel puede agruparlo.
+  const procedencias = new Map<string, string>();
+  const procedenciaDe = async (canal: string): Promise<string> => {
+    const guardada = procedencias.get(canal);
+    if (guardada !== undefined) return guardada;
+    const fila = await prisma.procedenciaInformacion.upsert({ where: { nombre: canal }, create: { nombre: canal, activo: false }, update: {}, select: { id: true } });
+    procedencias.set(canal, fila.id);
+    return fila.id;
+  };
+
+  const sectorId = (nombre: string): string => {
+    const id = ids.sectores.get(nombre);
+    if (id === undefined) throw new Error(`La semilla referencia el sector "${nombre}", que no existe`);
+    return id;
+  };
+  // El histórico guarda su texto libre; una reunión estructurada se guarda igual que al crearla por la API:
+  // sector, texto libre vacío y participantes en el orden escrito.
+  const datosDeParticipantes = (s: ReunionEjemplo) =>
+    s.estructurados === undefined
+      ? { participantes: s.participantes }
+      : {
+          sectorId: sectorId(s.sector),
+          participantes: [],
+          participantesEstructurados: { create: s.estructurados.map((p, orden) => ({ orden, nombre: p.nombre, tipoVinculo: p.tipoVinculo, profesion: p.profesion ?? null, cargo: p.cargo ?? null, organizacion: p.organizacion ?? null })) },
+        };
+
+  let reuniones = 0;
   let registros = 0;
-  for (const s of SESIONES_EJEMPLO) {
+  for (const s of REUNIONES_EJEMPLO) {
     // Idempotencia: una sesión con la misma fecha e instancia ya está sembrada.
-    if ((await prisma.sesion.count({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia } })) > 0) continue;
+    const existente = await prisma.reunion.findFirst({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia }, select: { id: true, _count: { select: { participantesEstructurados: true } } } });
+    if (existente !== null) {
+      // Las bases sembradas antes de los participantes estructurados tienen estas reuniones en texto libre: se completan una vez.
+      if (s.estructurados !== undefined && existente._count.participantesEstructurados === 0) await prisma.reunion.update({ where: { id: existente.id }, data: datosDeParticipantes(s) });
+      continue;
+    }
     const canal = await prisma.canal.findUniqueOrThrow({ where: { nombre: s.canal }, select: { id: true } });
+    const procedenciaId = await procedenciaDe(s.canal);
     const autor = usuarioId(s.creadoPor);
-    const sesion = await prisma.sesion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, participantes: s.participantes, creadoPor: autor }, select: { id: true } });
-    await guardar(s.acta, autor, sesion.id);
-    for (const foto of s.fotos) await guardar(foto, autor, sesion.id);
-    sesiones += 1;
+    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, ...datosDeParticipantes(s), creadoPor: autor }, select: { id: true } });
+    await guardar(s.acta, autor, reunion.id);
+    for (const foto of s.fotos) await guardar(foto, autor, reunion.id);
+    reuniones += 1;
     for (const r of s.registros) {
       const carrera = carreraId(r.carrera);
       const asignatura = r.nivel === 'MALLA' || r.objeto === undefined ? null : await prisma.asignatura.findFirstOrThrow({ where: { carreraId: carrera, nombre: r.objeto, tipo: r.nivel === 'MODULO' ? 'MODULO' : 'ASIGNATURA' }, select: { id: true } });
       const malla = r.nivel === 'MALLA' ? await prisma.versionMalla.findUniqueOrThrow({ where: { carreraId_anio: { carreraId: carrera, anio: Number(r.objeto) } }, select: { id: true } }) : null;
       const creado = await prisma.registro.create({
-        data: { sesionId: sesion.id, carreraId: carrera, nivelImpacto: r.nivel, asignaturaId: asignatura?.id ?? null, versionMallaId: malla?.id ?? null, recurso: r.recurso ?? null, descripcion: r.descripcion, fechaComprometida: aFechaBd(r.comprometida), actualizadoPor: autor },
+        data: { reunionId: reunion.id, carreraId: carrera, nivelImpacto: r.nivel, asignaturaId: asignatura?.id ?? null, versionMallaId: malla?.id ?? null, recurso: r.recurso ?? null, procedenciaId, retroalimentacion: r.descripcion, fechaSolicitud: aFechaBd(s.fecha), fechaComprometida: aFechaBd(r.comprometida), actualizadoPor: autor },
         select: { id: true },
       });
       registros += 1;
       if (r.fin?.efectiva !== undefined && r.fin.archivo !== undefined) {
         const evidenciaCierreId = await guardar(r.fin.archivo, usuarioId(r.fin.por), null);
-        await prisma.registro.update({ where: { id: creado.id }, data: { estado: 'CERRADO', fechaEfectiva: aFechaBd(r.fin.efectiva), evidenciaCierreId, comentarioCierre: r.fin.comentario ?? null, actualizadoPor: usuarioId(r.fin.por) } });
+        await prisma.registro.update({ where: { id: creado.id }, data: { estado: 'CERRADO', fechaAplicacion: aFechaBd(r.fin.efectiva), evidenciaCierreId, comentarioCierre: r.fin.comentario ?? null, actualizadoPor: usuarioId(r.fin.por) } });
       } else if (r.fin?.motivo !== undefined) {
         await prisma.registro.update({ where: { id: creado.id }, data: { estado: 'ANULADO', motivoAnulacion: r.fin.motivo, actualizadoPor: usuarioId(r.fin.por) } });
       }
     }
   }
-  return { usuariosInactivos, mallas, sesiones, registros };
+  return { usuariosInactivos, mallas, reuniones, registros };
 }

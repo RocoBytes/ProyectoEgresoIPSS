@@ -1,6 +1,8 @@
 import type { ReferenciaNombrada } from './acceso.js';
 import type { EstadoRegistro } from './index.js';
-import type { EvidenciaResumen, NivelImpacto } from './sesiones.js';
+import type { NivelImpacto } from './ajustes.js';
+import type { EvidenciaResumen } from './evidencias.js';
+import type { ParticipanteRegistrado } from './reuniones.js';
 
 /** Filtro `estado` del listado: VENCIDO es un ABIERTO con fecha comprometida anterior a hoy. */
 export type FiltroEstado = EstadoRegistro | 'VENCIDO';
@@ -8,12 +10,19 @@ export type FiltroEstado = EstadoRegistro | 'VENCIDO';
 export interface FilaRegistro {
   id: string;
   correlativo: string;
-  sesion: { id: string; fecha: string };
+  /** AAAA-MM-DD. Es la fecha con la que se agrupa por año. */
+  fechaSolicitud: string;
   carrera: ReferenciaNombrada;
+  asignatura: string | null;
+  /** null en los registros históricos, que solo tienen canal de reunión. */
+  procedencia: string | null;
+  /** null en los registros históricos, anteriores al catálogo. */
+  tipoModificacion: string | null;
   nivelImpacto: NivelImpacto;
   objeto: string;
-  canal: string;
-  fechaComprometida: string;
+  fechaAplicacion: string | null;
+  /** Legado: los ajustes nuevos no fijan una fecha comprometida. */
+  fechaComprometida: string | null;
   estado: EstadoRegistro;
   vencido: boolean;
 }
@@ -26,7 +35,7 @@ export interface RespuestaListadoRegistros {
   porPagina: number;
 }
 
-/** Respuesta de GET /api/registros/anios: años de las sesiones, de más reciente a más antiguo. */
+/** Respuesta de GET /api/registros/anios: años de la fecha de solicitud, de más reciente a más antiguo. */
 export type RespuestaAnios = number[];
 
 export interface EntradaHistorial {
@@ -38,12 +47,27 @@ export interface EntradaHistorial {
   cambios?: Record<string, { antes: unknown; despues: unknown }>;
 }
 
-export interface OtroRegistroDeSesion {
+export interface OtroRegistroDeReunion {
   id: string;
   correlativo: string;
   carrera: string;
   nivelImpacto: NivelImpacto;
   objeto: string;
+}
+
+/** Reunión a la que pertenece el ajuste. Los ajustes nuevos nacen sin reunión y se vinculan después. */
+export interface ReunionDelRegistro {
+  id: string;
+  /** Canal con el que se registró la reunión; en el histórico es la procedencia anterior. */
+  canal: string;
+  fecha: string;
+  instancia: string;
+  /** Participantes del histórico, tal como se escribieron. */
+  participantes: string[];
+  /** Participantes estructurados de las reuniones nuevas; vacío en el histórico. */
+  participantesEstructurados: ParticipanteRegistrado[];
+  creadoPor: string;
+  evidencias: { acta: EvidenciaResumen | null; fotos: EvidenciaResumen[] };
 }
 
 /** Respuesta de GET /api/registros/:id. */
@@ -57,31 +81,30 @@ export interface DetalleRegistro {
   nivelImpacto: NivelImpacto;
   objeto: string;
   recurso: string | null;
-  descripcion: string;
-  fechaComprometida: string;
-  fechaEfectiva: string | null;
+  procedencia: string | null;
+  tipoModificacion: string | null;
+  retroalimentacion: string;
+  resumenAjuste: string | null;
+  incorporacion: boolean | null;
+  fechaSolicitud: string;
+  fechaAplicacion: string | null;
+  /** Legado: solo los registros anteriores a «Nuevo Ajuste» la tienen. */
+  fechaComprometida: string | null;
   comentarioCierre: string | null;
   motivoAnulacion: string | null;
   evidenciaCierre: EvidenciaResumen | null;
   creadoEn: string;
-  sesion: {
-    id: string;
-    canal: string;
-    fecha: string;
-    instancia: string;
-    participantes: string[];
-    creadoPor: string;
-    evidencias: { acta: EvidenciaResumen | null; fotos: EvidenciaResumen[] };
-  };
+  reunion: ReunionDelRegistro | null;
   historial: EntradaHistorial[];
-  otrosRegistros: OtroRegistroDeSesion[];
+  otrosRegistros: OtroRegistroDeReunion[];
   permisos: { puedeModificar: boolean; motivoConsulta?: string };
 }
 
 /** Cuerpo de PATCH /api/registros/:id. */
 export interface EdicionRegistro {
-  descripcion?: string;
-  fechaComprometida?: string;
+  retroalimentacion?: string;
+  resumenAjuste?: string;
+  incorporacion?: boolean;
 }
 
 export interface RespuestaEdicion {

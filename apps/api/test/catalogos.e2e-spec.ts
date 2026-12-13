@@ -11,7 +11,11 @@ describe('catálogos', () => {
   beforeAll(async () => {
     ap = await levantarApp();
     e = await crearEscenario();
-    await conMigrador((c) => c.query("INSERT INTO canal (nombre) VALUES ('Otro') ON CONFLICT DO NOTHING"));
+    await conMigrador(async (c) => {
+      await c.query("INSERT INTO canal (nombre) VALUES ('Otro') ON CONFLICT DO NOTHING");
+      await c.query("INSERT INTO procedencia_informacion (nombre, activo) VALUES ('Docentes', true), ('Comité Curricular', true), ('Retirada', false) ON CONFLICT DO NOTHING");
+      await c.query("INSERT INTO tipo_modificacion (nombre, activo) VALUES ('Cambio de horas', true), ('Actualización de contenidos', true), ('Obsoleta', false) ON CONFLICT DO NOTHING");
+    });
     cookies = await cookiesDeUsuario(ap, e.calidad);
   });
   afterAll(() => ap.app.close());
@@ -31,6 +35,19 @@ describe('catálogos', () => {
 
   it('exige sesión', async () => {
     expect((await llamar(ap.url, 'GET', '/api/catalogos')).estado).toBe(401);
+  });
+
+  it('lista solo procedencias y tipos de modificación activos, en orden alfabético', async () => {
+    const r = await llamar<RespuestaCatalogos>(ap.url, 'GET', '/api/catalogos', { cookies });
+    expect(r.estado).toBe(200);
+    const procedencias = r.cuerpo.procedencias.map((p) => p.nombre);
+    expect(procedencias).toEqual(expect.arrayContaining(['Comité Curricular', 'Docentes']));
+    expect(procedencias).not.toContain('Retirada');
+    expect(procedencias).toEqual([...procedencias].sort((a, b) => a.localeCompare(b, 'es')));
+    const tipos = r.cuerpo.tiposModificacion.map((t) => t.nombre);
+    expect(tipos).toEqual(expect.arrayContaining(['Actualización de contenidos', 'Cambio de horas']));
+    expect(tipos).not.toContain('Obsoleta');
+    expect(tipos).toEqual([...tipos].sort((a, b) => a.localeCompare(b, 'es')));
   });
 
   it('objetos de una carrera: asignaturas, módulos y mallas de la más nueva a la más antigua', async () => {

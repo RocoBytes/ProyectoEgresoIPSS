@@ -28,3 +28,9 @@ ejecutar('node', ['reglas-bd.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
 });
+// La migración de «Nuevo ajuste» se prueba aparte, sobre una base con filas históricas: los datos de
+// prueba normales se insertan después de migrar y nunca exponen un estrechamiento que rompa el despliegue.
+ejecutar('node', ['migracion-longitud.mjs'], {
+  cwd: import.meta.dirname,
+  env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
+});

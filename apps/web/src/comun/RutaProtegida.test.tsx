@@ -40,7 +40,14 @@ describe('RutaProtegida', () => {
   it('con sesión muestra la estructura y el contenido de la ruta', async () => {
     // Todas las pantallas ya existen y tienen sus propias pruebas: aquí solo importa la estructura que las rodea.
     conSesion('DIRECTOR_SECTORIAL', {
-      'GET /api/catalogos': () => respuestaJson(200, { sectores: [{ id: 's1', nombre: 'Tecnologías' }], carreras: [{ id: 'c1', nombre: 'Informática', sectorId: 's1' }], canales: [] }),
+      'GET /api/catalogos': () =>
+        respuestaJson(200, {
+          sectores: [{ id: 's1', nombre: 'Tecnologías' }],
+          carreras: [{ id: 'c1', nombre: 'Informática', sectorId: 's1' }],
+          canales: [],
+          procedencias: [],
+          tiposModificacion: [],
+        }),
       'GET /api/mallas?carreraId=c1': () => respuestaJson(200, { versiones: [], permisos: { puedeSubir: true } }),
     });
     montar(rutasApp, '/mallas');
@@ -64,20 +71,20 @@ describe('Estructura de la aplicación', () => {
     ['DIRECTOR_SECTORIAL', true],
     ['DIRECTOR_CARRERA', true],
     ['ASEGURAMIENTO_CALIDAD', false],
-  ] as const)('%s: "Nueva sesión" visible = %s', async (rol, visible) => {
+  ] as const)('%s: "Nuevo ajuste" visible = %s', async (rol, visible) => {
     conSesion(rol);
     montar(rutasApp, '/');
     await screen.findByRole('heading', { name: 'Panel' });
-    expect(screen.queryByRole('link', { name: 'Nueva sesión' }) !== null).toBe(visible);
+    expect(screen.queryByRole('link', { name: 'Nuevo ajuste' }) !== null).toBe(visible);
     expect(screen.getByRole('link', { name: 'Registros' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Mallas' })).toBeDefined();
   });
 
-  it('Aseguramiento de la Calidad ve el mensaje de consulta en /sesiones/nueva', async () => {
+  it('Aseguramiento de la Calidad ve el mensaje de consulta en /ajustes/nuevo', async () => {
     conSesion('ASEGURAMIENTO_CALIDAD');
-    montar(rutasApp, '/sesiones/nueva');
+    montar(rutasApp, '/ajustes/nuevo');
     expect(
-      await screen.findByText('Tu perfil es de consulta: puedes revisar y descargar las sesiones, pero no modificar.'),
+      await screen.findByText('Tu perfil es de consulta: puedes revisar y descargar los ajustes, pero no registrar nuevos.'),
     ).toBeDefined();
   });
 

@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import type { FiltroEstado, NivelImpacto } from '@ipss/shared';
-import { NIVELES } from '../../sesiones/dto/datos-sesion.dto';
+import type { FiltroEstado } from '@ipss/shared';
 
 export const ESTADOS_FILTRO: readonly FiltroEstado[] = ['ABIERTO', 'VENCIDO', 'CERRADO', 'ANULADO'];
 
@@ -21,11 +20,11 @@ export class ListarRegistrosDto {
   @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'La asignatura no es válida.' })
   asignaturaId?: string;
 
-  @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'El canal no es válido.' })
-  canalId?: string;
+  @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'La procedencia no es válida.' })
+  procedenciaId?: string;
 
-  @IsOptional() @vacioEsAusente @IsIn(NIVELES, { message: 'El nivel de impacto no es válido.' })
-  nivel?: NivelImpacto;
+  @IsOptional() @vacioEsAusente @IsUUID('all', { message: 'El tipo de modificación no es válido.' })
+  tipoModificacionId?: string;
 
   @IsOptional() @vacioEsAusente @IsIn(ESTADOS_FILTRO, { message: 'El estado no es válido.' })
   estado?: FiltroEstado;

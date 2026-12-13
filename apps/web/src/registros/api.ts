@@ -1,4 +1,11 @@
-import type { DetalleRegistro, EdicionRegistro, RespuestaCambioEstado, RespuestaAnios, RespuestaEdicion, RespuestaListadoRegistros } from '@ipss/shared';
+import type {
+  DetalleRegistro,
+  EdicionRegistro,
+  RespuestaCambioEstado,
+  RespuestaAnios,
+  RespuestaEdicion,
+  RespuestaListadoRegistros,
+} from '@ipss/shared';
 import { solicitarArchivo, solicitarJson } from '../api/cliente';
 
 /** Nombre del parámetro en la URL de la web → nombre que espera la API. */
@@ -7,8 +14,8 @@ export const FILTROS_URL = {
   sector: 'sectorId',
   carrera: 'carreraId',
   asignatura: 'asignaturaId',
-  canal: 'canalId',
-  nivel: 'nivel',
+  procedencia: 'procedenciaId',
+  tipo: 'tipoModificacionId',
   estado: 'estado',
   q: 'q',
   pagina: 'pagina',
@@ -42,7 +49,11 @@ export const editarRegistro = (id: string, cuerpo: EdicionRegistro) =>
   solicitarJson<RespuestaEdicion>(`/api/registros/${id}`, { metodo: 'PATCH', cuerpo });
 
 /** Cierre multipart: `datos` va como JSON y la evidencia por su nombre de campo. */
-export function cerrarRegistro(id: string, datos: { fechaEfectiva: string; comentario?: string }, evidencia: File): Promise<RespuestaCambioEstado> {
+export function cerrarRegistro(
+  id: string,
+  datos: { fechaAplicacion: string; comentario?: string },
+  evidencia: File,
+): Promise<RespuestaCambioEstado> {
   const formulario = new FormData();
   formulario.append('datos', JSON.stringify(datos));
   formulario.append('evidencia', evidencia);
