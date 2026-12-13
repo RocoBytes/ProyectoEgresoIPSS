@@ -13,6 +13,12 @@ Guía para TI. Se instala con Docker Compose; no hace falta Node ni compilar nad
 
 Copiar al servidor la carpeta `infra/` completa (incluye `compose.yaml`, `Caddyfile`, `bd/` y `respaldo/`). Las imágenes se descargan de GHCR.
 
+**Permisos:** los archivos deben ser legibles por cualquier usuario (`644`, y `755` en directorios y scripts). Dentro de los contenedores, `postgres` lee `bd/00_roles.sh` y `node` lee lo que la imagen copió del repositorio, y ninguno de los dos es dueño de esos archivos.
+- Con un `umask` restrictivo, por ejemplo `0007`, quedan en `660` y ocurren dos fallas:
+  - La base se crea sin roles ni base `ipss`. Hay que borrar el volumen `ipss_bd_datos` antes de reintentar.
+  - `migrar` falla con `EACCES`.
+- Copiar con `umask 022` o corregir después con `chmod -R go=rX` sobre el árbol, sin incluir el archivo de variables, que va con `600`. Si se construyen las imágenes en el servidor, hay que corregir los permisos antes de `docker compose build`.
+
 ## Variables
 
 Se definen en `infra/.env` (copiar `infra/.env.ejemplo` y completar; el archivo no va al repositorio) o en el entorno. Si falta una obligatoria, `docker compose` se detiene con un mensaje.
@@ -34,6 +40,22 @@ Se definen en `infra/.env` (copiar `infra/.env.ejemplo` y completar; el archivo 
 | `MAX_INTENTOS` | no | `3` | Intentos de respaldo por día. |
 
 Las claves de la base se fijan al crear el volumen: cambiarlas después en el `.env` no las cambia dentro de PostgreSQL.
+
+## Servidor con un Traefik existente
+
+Si el 80 y el 443 ya son de un Traefik (ADR 0023), el proxy de la plataforma no los publica: queda detrás de Traefik, que termina el TLS. Se usa la variante `infra/compose.traefik.yaml` junto al archivo base.
+
+Variables adicionales, obligatorias en este modo:
+
+| Variable | Qué es |
+| --- | --- |
+| `RED_TRAEFIK` | Nombre de la red Docker de Traefik, por ejemplo `docuseal_docuseal-net`. |
+| `SUBRED_TRAEFIK` | Subred de esa red. Se obtiene con `docker network inspect <red> --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`. |
+
+- Agregar `COMPOSE_FILE=compose.yaml:compose.traefik.yaml` al archivo de variables: así todos los `docker compose` de esta guía usan los dos archivos.
+- Si las imágenes no están publicadas en GHCR, construirlas en el servidor: `docker compose build`. Después, `docker compose up -d --wait`.
+- El 80 y el 443 son de Traefik; `PUERTO_HTTP` y `PUERTO_HTTPS` no se usan. Solo `proxy` se une a la red de Traefik.
+- Las etiquetas asumen los nombres de entrypoint, certresolver y middleware del Traefik actual; en otro servidor hay que adaptarlos en `compose.traefik.yaml`.
 
 ## Puesta en marcha
 

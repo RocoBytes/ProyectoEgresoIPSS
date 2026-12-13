@@ -1,9 +1,11 @@
-# Validado con `caddy validate` en caddy 2.11.9 el 2026-11-27.
+# Validado con `caddy validate` en caddy 2.11.9 el 2026-12-03.
 {
 	servers {
 		# Sin esto Caddy descarta el X-Forwarded-For entrante y la API ve la IP de Cloudflare, no la del usuario.
 		# Rangos de https://www.cloudflare.com/ips-v4 (revisar al desplegar).
-		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+		# Detrás de otro proxy (por ejemplo un Traefik existente) su subred va en PROXIES_ADICIONALES; si no,
+		# Caddy reemplaza el X-Forwarded-For por la IP de ese proxy y el límite de ingreso bloquea a todos juntos.
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 {$PROXIES_ADICIONALES}
 		client_ip_headers CF-Connecting-IP X-Forwarded-For
 	}
 }
@@ -17,11 +19,11 @@
 		request_body {
 			max_size 100MB
 		}
-		reverse_proxy api:3000
+		reverse_proxy ipss-api:3000
 	}
 
 	handle {
-		reverse_proxy web:80
+		reverse_proxy ipss-web:80
 	}
 
 	header {
