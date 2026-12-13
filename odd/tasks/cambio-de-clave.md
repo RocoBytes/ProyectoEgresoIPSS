@@ -59,7 +59,7 @@ Viene del punto 5 de la auditoría de seguridad del 13-12-2026: «Las claves tem
 | ID | Specs | Ruta | Estado | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S1, S2, S4 (ADR 0025 y 0018) | delegada: respaldo de contexto, porque la sesión principal es larga | hecha | `63aaacc`, `b94ae03` y el seguimiento de la revisión |
-| T2 | S3, S4 (contexto y guía de instalación) | delegada: respaldo de contexto | pendiente | — |
+| T2 | S3, S4 (contexto y guía de instalación) | delegada: respaldo de contexto | hecha | `3fff90e`, `5ec2f59` y el cierre de la documentación |
 
 T1 va en el PR 1 (cambio voluntario) y T2 en el PR 2 (cambio obligatorio).
 
@@ -80,3 +80,16 @@ T1 va en el PR 1 (cambio voluntario) y T2 en el PR 2 (cambio obligatorio).
   - Quedan fuera, como observaciones: dos cambios simultáneos en la misma sesión, y un ingreso con la clave anterior en medio del cambio. Ese último patrón ya existe en `restablecerClave`.
   - Siguiente paso: el PR 1 y luego T2.
 - **L7:** El PR 1 (#22) se mergeó como `9221972`, con la CI en verde en el PR y en `main`. T2 sigue en la rama `feat/cambio-de-clave-obligatorio`, creada desde `main`.
+- **L8 (T2):** RED primero en cada regla:
+  - la migración dejaba las cuentas en `false`;
+  - 7 de 10 pruebas e2e daban 200 en vez de 403;
+  - la línea de comandos, la semilla y la web fallaban.
+
+  Dos fixtures fuera de la superficie del escritor necesitaban `debeCambiarClave: false`; la sesión principal los aplicó. Resultado: `npm test` pasa (BD 37/0, 9 y 5; Jest 377; Vitest 229), y el lint y el typecheck dan 0.
+
+  El verificador independiente dio PASS en S3, S4 y el invariante:
+  - en las cuentas sin marca, 76 peticiones son idénticas a `main`;
+  - solo `/yo` y `cambiar-clave` admiten la clave temporal, entre 24 rutas;
+  - la migración no cambia permisos ni triggers, y no agrega desviación nueva entre el esquema y las migraciones.
+
+  La revisión de Gentle AI quedó aprobada y reconocida. El ADR 0018 se actualizó al cambio obligatorio. Siguiente paso: el PR 2.
