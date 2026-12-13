@@ -3,8 +3,18 @@
 # Las variables obligatorias usan `:?` para que un secreto ausente detenga `compose` en vez de arrancar con uno vacío.
 name: ipss
 
+# Rotación de logs en cada servicio: sin esto Docker usa json-file sin límite y los registros pueden llenar el
+# disco donde también viven la base y los respaldos. Tres archivos de 10 MB por contenedor alcanzan para revisar
+# varios días de una plataforma con ~10 usuarios.
+x-registros: &registros
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   proxy:
+    logging: *registros
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     ports:
@@ -32,6 +42,7 @@ services:
     networks: [frontal]
 
   web:
+    logging: *registros
     image: ghcr.io/${GHCR_ORG:?Falta GHCR_ORG, organización dueña de las imágenes en GHCR}/ipss-web:${VERSION:?Falta VERSION, etiqueta de las imágenes}
     build:
       context: ..
@@ -50,6 +61,7 @@ services:
         aliases: [ipss-web]
 
   api:
+    logging: *registros
     image: ghcr.io/${GHCR_ORG}/ipss-api:${VERSION}
     build:
       context: ..
@@ -91,6 +103,7 @@ services:
       datos: {}
 
   migrar:
+    logging: *registros
     image: ghcr.io/${GHCR_ORG}/ipss-api:${VERSION}
     restart: "no"
     user: node
@@ -105,6 +118,7 @@ services:
     networks: [datos]
 
   respaldo:
+    logging: *registros
     # Misma imagen que `bd`: trae pg_dump y pg_restore de la misma versión que el servidor.
     image: postgres:16.16-alpine
     restart: unless-stopped
@@ -148,6 +162,7 @@ services:
 
   # Solo existe cuando se pide con `--profile restauracion`; `up` nunca lo levanta.
   restaurar:
+    logging: *registros
     image: postgres:16.16-alpine
     profiles: ["restauracion"]
     entrypoint: ["/bin/sh", "/respaldo/restaurar.sh"]
@@ -174,6 +189,7 @@ services:
     networks: [datos]
 
   bd:
+    logging: *registros
     image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
