@@ -116,5 +116,6 @@ Al actualizar a la versión que trae el cambio de clave obligatorio, la migraci�
 ## Registros y soporte
 
 - `docker compose logs --tail 100 api` (también `proxy`, `web`, `bd`, `respaldo`, `migrar`). Los registros no llevan datos personales.
+- Cada contenedor guarda como máximo tres archivos de registro de 10 MB (`x-registros` en `compose.yaml`); al llenarse se descarta el más antiguo, así que los registros no llenan el disco de la base y los respaldos.
 - Ante un error 500, la respuesta trae un `idPeticion`; anotarlo junto con la hora y buscarlo en los registros de `api`.
 - Arquitectura y decisiones: `docs/adr/`. Contexto del proyecto: `docs/contexto-proyecto.md`.
