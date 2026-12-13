@@ -20,9 +20,10 @@ interface Props {
   vacio: ReactNode;
 }
 
-const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_1.8rem] items-center gap-3 rounded-xs p-2 text-left';
 // Cada fila es su propia cuadrícula: la columna de la cifra tiene ancho fijo para que las barras sigan alineadas.
-const FILA_CON_PORCENTAJE = cn(FILA, 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem]');
+// Con porcentaje solo cambia ese ancho, por la variable; la plantilla es una sola.
+const FILA = 'grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_var(--ancho-cifra,1.8rem)] items-center gap-3 rounded-xs p-2 text-left';
+const FILA_CON_PORCENTAJE = cn(FILA, '[--ancho-cifra:5.5rem]');
 
 /**
  * Barras horizontales en HTML: el ancho es proporcional al mayor valor. Con `alElegir` cada barra es un botón
