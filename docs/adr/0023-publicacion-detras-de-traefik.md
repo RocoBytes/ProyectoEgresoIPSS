@@ -11,7 +11,7 @@ El servidor de producción ya tiene un Traefik compartido que ocupa el 80 y el 4
 
 - **Traefik es dueño del 80 y el 443.** `compose.traefik.yaml` es una variante opcional (`-f compose.yaml -f compose.traefik.yaml`): quita los puertos del `proxy`, lo une a la red de Traefik, le pone las etiquetas de ruteo y hace que Caddy sirva HTTP plano. Solo `proxy` entra a esa red. El modo autónomo, que prueban el CI y e2e, no cambia.
 - **Alias únicos:** `api` e `web` se publican en `frontal` como `ipss-api` e `ipss-web`, y el `Caddyfile` apunta a ellos.
-- **Cadena de confianza:** `PROXIES_ADICIONALES` (vacío por defecto) agrega la subred de Traefik a `trusted_proxies`, y la API usa `TRUST_PROXY=2` (cliente → Traefik → Caddy → API; Caddy agrega la IP de Traefik).
+- **Cadena de confianza:** `PROXIES_ADICIONALES` (vacío por defecto) agrega la subred de Traefik a `trusted_proxies`, y la API usa `TRUST_PROXY=2` (cliente → Traefik → Caddy → API; Caddy agrega la IP de Traefik). Como esa subred también es de otros contenedores, el ADR 0024 exige además un secreto que solo agrega Traefik.
 - **Imágenes construidas en el servidor para este despliegue:** `npm audit` falla por `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m, solo Windows) y la corrección, 7.1.2 (publicada el 2026-11-29), queda retenida por `min-release-age=7` hasta el 2026-12-06. No se salta esa defensa. Al actualizar la dependencia se retoma la ruta normal: CI publica en GHCR y el servidor hace `pull`.
 
 ## Consecuencias

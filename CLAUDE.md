@@ -39,6 +39,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - `npm run usuarios -- <crear|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018).
 - `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los tres flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
+- `npm run test:proxy`: con el Caddyfile real en contenedores propios, comprueba qué X-Forwarded-* llegan a la API detrás de Traefik y en modo autónomo (ADR 0024).
 - `docker compose -f infra/compose.yaml up -d`: los cinco servicios.
   - Si faltan las imágenes, las construye. Agregar `--build` para reconstruirlas después de un cambio.
   - Lee `infra/.env` (copia de `infra/.env.ejemplo`) y se detiene con un mensaje si falta una variable obligatoria.
