@@ -20,6 +20,7 @@ Usuarios de ejemplo (clave `Demo-2026`): `carla.fuentes@instituto.example`, `mat
 - `npm test`: las 26 reglas de base, Jest (API) y Vitest (web).
 - `npm run e2e`: tres flujos con Playwright contra la pila completa en Compose.
 - `npm run test:respaldo`: respalda, destruye, restaura y compara.
+- `npm run test:rendimiento`: con 1.000 registros, mide con Chromium la carga del panel y del listado y la respuesta a un filtro (RNF-01 y 02; resultados en [`docs/rendimiento.md`](docs/rendimiento.md)).
 - `npm run test:proxy`: comprueba qué IP del usuario le llega a la API detrás de Traefik y en modo autónomo.
 
 ## API

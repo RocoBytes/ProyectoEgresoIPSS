@@ -29,7 +29,7 @@ Pruebas: `npm test`, `npm run lint`, `npm run typecheck`; además, `npm run e2e`
 | ID | Specs | Ruta | Estado | Commit / PR |
 | --- | --- | --- | --- | --- |
 | T1 | S1 | delegada: respaldo de contexto | hecha, rama `feat/openapi` | `3e347c4` (dependencia), `2731d79` (OpenAPI) y el seguimiento de la revisión |
-| T2 | S2 | delegada: respaldo de contexto | pendiente | — |
+| T2 | S2 | delegada: respaldo de contexto | hecha | rama `feat/prueba-rendimiento` |
 | T3 | S3 | en la sesión principal (pocas líneas), en un worktree | hecha | `f4d4c32`, PR #24 mergeado como `ef3d5f4` |
 | T4 | S4 | en la sesión principal | pendiente | — |
 
@@ -49,3 +49,5 @@ Pruebas: `npm test`, `npm run lint`, `npm run typecheck`; además, `npm run e2e`
   - La revisión de Gentle AI quedó aprobada.
   - En el seguimiento: un solo camino de generación, el 401 sin pisar, límites tomados de las constantes y referencias cruzadas en los ADR 0026 y 0008.
 - **L7 (T3):** PR #24 mergeado como `ef3d5f4`: rotación de logs en los 7 servicios.
+- **L8 (T1):** PR #25 mergeado como `0c04a4a`.
+- **L9 (T2):** `npm run test:rendimiento` con 1.000 registros (19 de la semilla y 981 generados con SQL usando el rol `ipss_api`). Cinco corridas después de un calentamiento: panel con mediana de 105 ms y máximo de 107; listado de 92 ms, igual en todas las corridas, un dato anotado; filtro por sector con mediana de 23 ms y máximo de 25. Todas las metas se cumplen. El método y la máquina quedan en `docs/rendimiento.md`.

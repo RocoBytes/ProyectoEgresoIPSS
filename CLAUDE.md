@@ -40,6 +40,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - `npm run openapi`: compila la API y escribe `docs/openapi.json`. Correrlo después de cambiar una ruta o un DTO; `test/openapi.e2e-spec.ts` falla si el archivo quedó desactualizado (ADR 0026).
 - `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los tres flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
+- `npm run test:rendimiento`: en un proyecto Compose propio (`ipss-prueba-rendimiento`) carga 1.000 registros y mide con Chromium el panel, el listado y un filtro contra las metas de RNF-01 y 02; sale con 1 si una corrida no cumple (`docs/rendimiento.md`).
 - `npm run test:proxy`: con el Caddyfile real en contenedores propios, comprueba qué X-Forwarded-* llegan a la API detrás de Traefik y en modo autónomo (ADR 0024).
 - `docker compose -f infra/compose.yaml up -d`: los cinco servicios.
   - Si faltan las imágenes, las construye. Agregar `--build` para reconstruirlas después de un cambio.
