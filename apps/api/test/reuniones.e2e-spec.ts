@@ -323,6 +323,20 @@ describe('reuniones: alta con acta, listado y detalle', () => {
       expect(await reunionDeAjuste(propio.id)).toBe(reunion);
     });
 
+    it('sin alcance, quitar un ajuste cerrado de otra carrera responde 403 antes que el 409 del cierre', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const ajeno = await crearAjuste(e.carreraA2);
+      expect((await vincular(reunion, [ajeno.id])).estado).toBe(200);
+      await cerrarAjuste(ajeno.id);
+
+      const quitar = await vincular(reunion, [], cCar);
+      expect(quitar.estado).toBe(403);
+      const alAgregar = await vincular(reunion, [ajeno.id, (await crearAjuste(e.carreraA2)).id], cCar);
+      expect(alAgregar.estado).toBe(403);
+      expect(quitar.cuerpo.message).toBe(alAgregar.cuerpo.message);
+      expect(await reunionDeAjuste(ajeno.id)).toBe(reunion);
+    });
+
     it('el director de carrera sigue cambiando sus ajustes sin tocar los de otra carrera', async () => {
       const reunion = (await crear(datos())).cuerpo.reunion.id;
       const propio = await crearAjuste(e.carreraA);

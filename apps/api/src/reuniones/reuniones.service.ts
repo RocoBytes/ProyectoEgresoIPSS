@@ -282,15 +282,16 @@ export class ReunionesService {
     }
 
     const quitados = actuales.filter((a) => !ids.includes(a.id));
-    const quitadosNoAbiertos = quitados.filter((a) => a.estado !== 'ABIERTO');
-    if (quitadosNoAbiertos.length > 0) {
-      throw new ConflictException(`Estos ajustes están cerrados o anulados y no se pueden desvincular: ${correlativos(quitadosNoAbiertos)}.`);
-    }
-    // Quitar cambia el ajuste igual que agregarlo: que la reunión sea del sector no basta.
+    // Quitar cambia el ajuste igual que agregarlo: que la reunión sea del sector no basta. El alcance va antes
+    // que el estado, para que a quien no puede modificar el ajuste no se le responda nada sobre él.
     for (const r of quitados) {
       if (!(await this.alcance.puedeModificarCarrera(usuario, r.carreraId))) {
         throw new ForbiddenException(await this.alcance.motivoDeConsulta(usuario, r.carrera.nombre, 'este ajuste'));
       }
+    }
+    const quitadosNoAbiertos = quitados.filter((a) => a.estado !== 'ABIERTO');
+    if (quitadosNoAbiertos.length > 0) {
+      throw new ConflictException(`Estos ajustes están cerrados o anulados y no se pueden desvincular: ${correlativos(quitadosNoAbiertos)}.`);
     }
 
     // Solo se tocan las filas que cambian: actualizar un registro cerrado, aunque sea para dejarlo igual,
