@@ -97,10 +97,11 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
     if (id === undefined) throw new Error(`La semilla referencia el sector "${nombre}", que no existe`);
     return id;
   };
-  // Igual que al crear una reunión por la API: sector, texto libre vacío y participantes en el orden escrito.
-  const datosEstructurados = (s: ReunionEjemplo) =>
-    s.sector === undefined || s.estructurados === undefined
-      ? { participantes: s.participantes ?? [] }
+  // El histórico guarda su texto libre; una reunión estructurada se guarda igual que al crearla por la API:
+  // sector, texto libre vacío y participantes en el orden escrito.
+  const datosDeParticipantes = (s: ReunionEjemplo) =>
+    s.estructurados === undefined
+      ? { participantes: s.participantes }
       : {
           sectorId: sectorId(s.sector),
           participantes: [],
@@ -114,13 +115,13 @@ export async function sembrarRegistros(prisma: PrismaClient, contrasenas: Contra
     const existente = await prisma.reunion.findFirst({ where: { fecha: aFechaBd(s.fecha), instancia: s.instancia }, select: { id: true, _count: { select: { participantesEstructurados: true } } } });
     if (existente !== null) {
       // Las bases sembradas antes de los participantes estructurados tienen estas reuniones en texto libre: se completan una vez.
-      if (s.estructurados !== undefined && existente._count.participantesEstructurados === 0) await prisma.reunion.update({ where: { id: existente.id }, data: datosEstructurados(s) });
+      if (s.estructurados !== undefined && existente._count.participantesEstructurados === 0) await prisma.reunion.update({ where: { id: existente.id }, data: datosDeParticipantes(s) });
       continue;
     }
     const canal = await prisma.canal.findUniqueOrThrow({ where: { nombre: s.canal }, select: { id: true } });
     const procedenciaId = await procedenciaDe(s.canal);
     const autor = usuarioId(s.creadoPor);
-    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, ...datosEstructurados(s), creadoPor: autor }, select: { id: true } });
+    const reunion = await prisma.reunion.create({ data: { canalId: canal.id, fecha: aFechaBd(s.fecha), instancia: s.instancia, ...datosDeParticipantes(s), creadoPor: autor }, select: { id: true } });
     await guardar(s.acta, autor, reunion.id);
     for (const foto of s.fotos) await guardar(foto, autor, reunion.id);
     reuniones += 1;

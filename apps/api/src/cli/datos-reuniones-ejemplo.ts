@@ -33,20 +33,32 @@ export interface ParticipanteEjemplo {
   organizacion?: string;
 }
 
-export interface ReunionEjemplo {
+interface ReunionEjemploBase {
   canal: string;
   fecha: string;
   instancia: string;
-  /** Histórico: participantes en texto libre y sin sector, como se registraban antes. */
-  participantes?: string[];
-  /** Reuniones como las crea hoy la API: con sector y participantes estructurados. */
-  sector?: string;
-  estructurados?: ParticipanteEjemplo[];
   creadoPor: string;
   acta: string;
   fotos: string[];
   registros: RegistroEjemplo[];
 }
+
+/** Histórico: participantes en texto libre y sin sector, como se registraban antes. */
+interface ReunionHistoricaEjemplo extends ReunionEjemploBase {
+  participantes: string[];
+  sector?: never;
+  estructurados?: never;
+}
+
+/** Como las crea hoy la API: con sector y participantes estructurados. */
+interface ReunionEstructuradaEjemplo extends ReunionEjemploBase {
+  participantes?: never;
+  sector: string;
+  estructurados: ParticipanteEjemplo[];
+}
+
+// Los `never` impiden mezclar las dos formas: una reunión es histórica o estructurada, nunca a medias.
+export type ReunionEjemplo = ReunionHistoricaEjemplo | ReunionEstructuradaEjemplo;
 
 export interface MallaEjemplo {
   carrera: string;

@@ -5,7 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { ContrasenasService } from '../src/acceso/contrasenas.service';
 import { CARRERAS_EJEMPLO, CLAVE_EJEMPLO, USUARIOS_EJEMPLO } from '../src/cli/datos-ejemplo';
-import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, USUARIOS_INACTIVOS_EJEMPLO } from '../src/cli/datos-reuniones-ejemplo';
+import { MALLAS_EJEMPLO, REUNIONES_EJEMPLO, type ReunionEjemplo, USUARIOS_INACTIVOS_EJEMPLO } from '../src/cli/datos-reuniones-ejemplo';
 import { sembrar } from '../src/cli/semilla';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { URL_API, conMigrador } from './ayudas/acceso';
@@ -79,6 +79,15 @@ describe('semilla de desarrollo (contra la base de pruebas, como ipss_api)', () 
         );
       }
     });
+  });
+
+  it('el tipo de las reuniones de ejemplo no admite una reunión a medio camino entre histórico y estructurada', () => {
+    const base = { canal: 'Comité sectorial', fecha: '2026-01-01', instancia: 'Reunión', creadoPor: 'Carla', acta: 'Acta.pdf', fotos: [], registros: [] };
+    // @ts-expect-error: un sector sin participantes estructurados no siembra nada coherente.
+    const soloSector: ReunionEjemplo = { ...base, sector: 'Salud' };
+    // @ts-expect-error: texto libre y participantes estructurados a la vez.
+    const ambas: ReunionEjemplo = { ...base, participantes: ['Texto libre'], sector: 'Salud', estructurados: [] };
+    expect([soloSector, ambas]).toHaveLength(2);
   });
 
   it('completa una reunión de 2026 sembrada antes de que existieran los participantes estructurados', async () => {
