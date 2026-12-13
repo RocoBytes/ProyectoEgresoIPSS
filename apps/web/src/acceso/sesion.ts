@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
-import type { UsuarioActual } from '@ipss/shared';
+import type { CambioClave, UsuarioActual } from '@ipss/shared';
 import { alExpirarSesion, renovarSesion, solicitarJson, solicitarSinContenido } from '../api/cliente';
 
 export const CLAVE_SESION = ['yo'] as const;
@@ -27,6 +27,14 @@ export function ingresar(credenciales: Credenciales): Promise<UsuarioActual> {
 
 export function salir(): Promise<void> {
   return solicitarSinContenido('/api/acceso/salir', { metodo: 'POST' });
+}
+
+/**
+ * Exige sesión, así que, a diferencia del resto de /api/acceso/*, renueva ante un 401 y, si no
+ * puede, avisa que la sesión expiró. Una contraseña actual equivocada es un 400, no un 401.
+ */
+export function cambiarClave(datos: CambioClave): Promise<void> {
+  return solicitarSinContenido('/api/acceso/cambiar-clave', { metodo: 'POST', cuerpo: datos, renovarAlExpirar: true });
 }
 
 /** Comparte la llamada con la renovación automática de las peticiones; `true` si se renovó. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 import type { UsuarioActual } from '@ipss/shared';
 import { renovar, useCerrarSesion } from '../acceso/sesion';
 import { Icono, type NombreIcono } from './Icono';
@@ -111,6 +111,13 @@ function MenuUsuario({ usuario, alCerrarSesion }: { usuario: UsuarioActual; alCe
             <dt className="text-xs font-semibold text-texto-2">Alcance</dt>
             <dd className="[overflow-wrap:anywhere]">{usuario.alcance.descripcion}</dd>
           </dl>
+          <Link
+            to="/cambiar-clave"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-s border border-borde-fuerte bg-superficie px-4 text-[13.5px] font-semibold text-navy hover:border-navy hover:bg-superficie-2"
+          >
+            <Icono nombre="candado" />
+            Cambiar contraseña
+          </Link>
           <button
             ref={botonSalir}
             type="button"

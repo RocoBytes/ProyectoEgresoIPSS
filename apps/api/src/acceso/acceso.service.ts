@@ -37,6 +37,14 @@ export type ResultadoIngreso =
 
 export type ResultadoRenovacion = { tipo: 'ok'; credenciales: CredencialesDeSesion } | { tipo: 'rechazada' };
 
+type CuentaBloqueada = { tipo: 'bloqueada'; bloqueadoHasta: Date };
+
+/** `igual`: la nueva repite la actual. `incorrecta`: la actual no coincide (y quedó contado el intento). */
+export type ResultadoCambioClave = { tipo: 'ok' } | { tipo: 'igual' } | { tipo: 'incorrecta' } | { tipo: 'sin-sesion' } | CuentaBloqueada;
+
+/** Lo que deja un intento de contraseña ya reservado y verificado (ADR 0010). */
+type ResultadoIntento = { tipo: 'correcta'; n: number } | { tipo: 'credenciales'; intentosRestantes: number } | CuentaBloqueada;
+
 interface FilaReserva {
   n: number;
   ya_bloqueada: boolean;
@@ -48,6 +56,13 @@ interface Reserva {
   n: number;
   bloqueadoHasta: Date | null;
 }
+
+/** Condición para liberar la cuenta: sin bloqueo o con el bloqueo ya vencido. */
+function sinBloqueoVigente(ahora: Date) {
+  return { OR: [{ bloqueadoHasta: null }, { bloqueadoHasta: { lte: ahora } }] };
+}
+/** Lo que deja una contraseña correcta: el conteo de fallos vuelve a cero. */
+const SIN_FALLOS = { intentosFallidos: 0, bloqueadoHasta: null, ultimoFalloEn: null } as const;
 
 /** Fin de la sesión actual: 15 min de inactividad, pero nunca más de 8 h desde el ingreso. */
 function expiracion(ahora: Date, sesionIniciadaEn: Date): Date {
@@ -81,23 +96,50 @@ export class AccesoService {
     });
     if (usuario === null) return this.ingresarDesconocido(correo, contrasena);
 
-    const reserva = await this.reservarIntento(usuario.id, ahora);
-    if (reserva.bloqueadoHasta !== null) return { tipo: 'bloqueada', bloqueadoHasta: reserva.bloqueadoHasta };
+    // Un usuario inactivo con la contraseña correcta cuenta como un fallo más, igual que una equivocada.
+    const intento = await this.intentarContrasena(usuario.id, usuario.hashContrasena, contrasena, ahora, usuario.activo);
+    if (intento.tipo !== 'correcta') return intento;
 
-    const correcta = await this.contrasenas.verificar(usuario.hashContrasena, contrasena);
-    if (correcta && usuario.activo) {
-      // Condicional: si mientras se verificaba otra petición bloqueó la cuenta, este ingreso no vale.
-      const liberada = await this.prisma.usuario.updateMany({
-        where: { id: usuario.id, OR: [{ bloqueadoHasta: null }, { bloqueadoHasta: { lte: ahora } }] },
-        data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoFalloEn: null },
+    // Condicional: si mientras se verificaba otra petición bloqueó la cuenta, este ingreso no vale.
+    const liberada = await this.prisma.usuario.updateMany({
+      where: { id: usuario.id, ...sinBloqueoVigente(ahora) },
+      data: SIN_FALLOS,
+    });
+    if (liberada.count === 0) return this.cuentaBloqueada(usuario.id, ahora);
+    const perfil = await this.perfil(usuario.id);
+    if (perfil === null) return { tipo: 'credenciales', intentosRestantes: MAX_INTENTOS - intento.n };
+    return { tipo: 'ok', usuario: perfil, credenciales: await this.abrirSesion({ id: usuario.id, rol: usuario.rol }, ahora) };
+  }
+
+  /**
+   * Cambio voluntario de la clave (ADR 0025). Equivocarse en la actual cuenta como un ingreso fallido
+   * y comparte su contador: si no, esta ruta serviría para probar contraseñas sin el bloqueo del ingreso.
+   * Si sale bien, en una transacción: hash nuevo, fallos limpios y las demás sesiones de la cuenta
+   * cerradas; la sesión `familiaActual`, desde donde se hizo el cambio, sigue viva.
+   */
+  async cambiarClave(usuarioId: string, familiaActual: string, claveActual: string, claveNueva: string): Promise<ResultadoCambioClave> {
+    // Antes de reservar el intento: compararlas no revela nada de la contraseña guardada.
+    if (claveNueva === claveActual) return { tipo: 'igual' };
+    const ahora = this.reloj.ahora();
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { hashContrasena: true } });
+    if (usuario === null) return { tipo: 'sin-sesion' };
+
+    const intento = await this.intentarContrasena(usuarioId, usuario.hashContrasena, claveActual, ahora);
+    if (intento.tipo === 'credenciales') return { tipo: 'incorrecta' };
+    if (intento.tipo === 'bloqueada') return intento;
+
+    const hashContrasena = await this.contrasenas.hashear(claveNueva);
+    const cambiada = await this.prisma.$transaction(async (tx) => {
+      // Condicional como en el ingreso: si otra petición bloqueó la cuenta mientras se verificaba, no se cambia.
+      const { count } = await tx.usuario.updateMany({
+        where: { id: usuarioId, ...sinBloqueoVigente(ahora) },
+        data: { hashContrasena, ...SIN_FALLOS },
       });
-      if (liberada.count === 0) return this.cuentaBloqueada(usuario.id, ahora);
-      const perfil = await this.perfil(usuario.id);
-      if (perfil === null) return { tipo: 'credenciales', intentosRestantes: MAX_INTENTOS - reserva.n };
-      return { tipo: 'ok', usuario: perfil, credenciales: await this.abrirSesion({ id: usuario.id, rol: usuario.rol }, ahora) };
-    }
-    if (reserva.n >= MAX_INTENTOS) return this.cuentaBloqueada(usuario.id, ahora);
-    return { tipo: 'credenciales', intentosRestantes: MAX_INTENTOS - reserva.n };
+      if (count === 0) return false;
+      await tx.refreshToken.updateMany({ where: { usuarioId, revocadoEn: null, familia: { not: familiaActual } }, data: { revocadoEn: ahora } });
+      return true;
+    });
+    return cambiada ? { tipo: 'ok' } : this.cuentaBloqueada(usuarioId, ahora);
   }
 
   private async ingresarDesconocido(correo: string, contrasena: string): Promise<ResultadoIngreso> {
@@ -206,6 +248,21 @@ export class AccesoService {
   }
 
   /**
+   * Reserva el intento, verifica la contraseña y, si falla, lo deja contado: al quinto bloquea.
+   * `admitida` en falso convierte una contraseña correcta en fallo (usuario inactivo en el ingreso).
+   * Solo verifica si la reserva no encontró la cuenta bloqueada, así una ráfaga no prueba más de cinco.
+   */
+  private async intentarContrasena(usuarioId: string, hash: string, contrasena: string, ahora: Date, admitida = true): Promise<ResultadoIntento> {
+    const reserva = await this.reservarIntento(usuarioId, ahora);
+    if (reserva.bloqueadoHasta !== null) return { tipo: 'bloqueada', bloqueadoHasta: reserva.bloqueadoHasta };
+
+    const correcta = await this.contrasenas.verificar(hash, contrasena);
+    if (correcta && admitida) return { tipo: 'correcta', n: reserva.n };
+    if (reserva.n >= MAX_INTENTOS) return this.cuentaBloqueada(usuarioId, ahora);
+    return { tipo: 'credenciales', intentosRestantes: MAX_INTENTOS - reserva.n };
+  }
+
+  /**
    * Reserva atómica del intento. Un solo UPDATE (con la fila bloqueada por el FOR UPDATE de la CTE)
    * aplica el vencimiento de la ventana, incrementa y, si el número reservado supera el máximo,
    * bloquea y reinicia el contador. La hora la pone el Reloj, nunca `now()`, para que las pruebas la controlen.
@@ -238,7 +295,7 @@ export class AccesoService {
   }
 
   /** El intento número 5 falló, o un ingreso correcto llegó con la cuenta ya bloqueada: devuelve el bloqueo vigente (o lo crea). */
-  private async cuentaBloqueada(usuarioId: string, ahora: Date): Promise<ResultadoIngreso> {
+  private async cuentaBloqueada(usuarioId: string, ahora: Date): Promise<CuentaBloqueada> {
     const bloqueo = new Date(ahora.getTime() + DURACION_BLOQUEO_MS);
     const filas = await this.prisma.$queryRaw<{ bloqueado_hasta: Date }[]>`
       UPDATE usuario SET

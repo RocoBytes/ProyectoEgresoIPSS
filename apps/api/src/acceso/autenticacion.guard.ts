@@ -38,6 +38,7 @@ export class AutenticacionGuard implements CanActivate {
     });
     if (sesion === null || !sesion.usuario.activo) throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     peticion.usuario = { id: claims.id, rol: sesion.usuario.rol };
+    peticion.familiaSesion = claims.familia;
     return true;
   }
 }
