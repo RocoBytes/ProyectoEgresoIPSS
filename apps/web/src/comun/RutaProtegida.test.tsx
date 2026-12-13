@@ -57,6 +57,33 @@ describe('RutaProtegida', () => {
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Mallas');
   });
 
+  it('con una clave temporal lleva a /cambiar-clave, en modo obligatorio, desde cualquier pantalla protegida', async () => {
+    const api = simularApi({ 'GET /api/acceso/yo': () => respuestaJson(200, { ...usuarios.DIRECTOR_CARRERA, debeCambiarClave: true }) });
+    const { enrutador } = montar(rutasApp, '/registros?estado=abierto');
+    await screen.findByRole('heading', { name: 'Cambia tu contraseña' });
+    expect(enrutador.state.location.pathname).toBe('/cambiar-clave');
+    expect(screen.getByText('Tu cuenta tiene una contraseña temporal. Elige una propia para continuar.')).toBeDefined();
+    // La pantalla pedida no llega a montarse: no pide nada que la API rechazaría.
+    expect(api.llamadas).toEqual(['GET /api/acceso/yo']);
+  });
+
+  it('si una petición responde 403 CAMBIO_DE_CLAVE_PENDIENTE (una pestaña abierta de antes), lleva a /cambiar-clave', async () => {
+    let marcada = false;
+    const pendiente = { statusCode: 403, message: 'Debes cambiar tu contraseña temporal antes de continuar.', codigo: 'CAMBIO_DE_CLAVE_PENDIENTE' };
+    simularApi({
+      'GET /api/acceso/yo': () => respuestaJson(200, { ...usuarios.DIRECTOR_SECTORIAL, debeCambiarClave: marcada }),
+      'GET /api/catalogos': () => {
+        // Entre la carga de /yo y esta petición, un operador restableció la clave de la cuenta.
+        marcada = true;
+        return respuestaJson(403, pendiente);
+      },
+    });
+    const { enrutador } = montar(rutasApp, '/mallas');
+    await screen.findByRole('heading', { name: 'Cambia tu contraseña' });
+    expect(enrutador.state.location.pathname).toBe('/cambiar-clave');
+    expect(screen.getByText('Tu cuenta tiene una contraseña temporal. Elige una propia para continuar.')).toBeDefined();
+  });
+
   it('la ruta /estado sigue siendo pública', async () => {
     simularApi({
       'GET /api/salud': () => respuestaJson(200, { estado: 'ok', baseDeDatos: 'ok', verificadoEn: '2026-11-26T15:30:45.000Z' }),

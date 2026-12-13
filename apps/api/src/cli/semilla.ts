@@ -24,7 +24,8 @@ function idDe(ids: ReadonlyMap<string, string>, nombre: string): string {
 
 /**
  * Carga los datos del prototipo. Se puede correr las veces que se quiera: los catálogos se
- * buscan por su clave natural y los usuarios existentes no se tocan (ni su contraseña).
+ * buscan por su clave natural y de los usuarios existentes no se toca la contraseña. Lo único que
+ * cambia en ellos es la marca de clave temporal, que se quita (ver abajo).
  */
 export async function sembrar(prisma: PrismaClient, directorioEvidencias = process.env['DIRECTORIO_EVIDENCIAS'] ?? DIRECTORIO_EVIDENCIAS_DESARROLLO): Promise<ResumenSemilla> {
   const sectores = new Map<string, string>();
@@ -86,6 +87,12 @@ export async function sembrar(prisma: PrismaClient, directorioEvidencias = proce
       skipDuplicates: true,
     });
   }
+  // La migración del cambio de clave obligatorio marcó a todas las cuentas que existían (ADR 0025). Los
+  // usuarios de ejemplo usan una clave publicada a propósito: desarrollo y las pruebas e2e entran con ella.
+  await prisma.usuario.updateMany({
+    where: { correo: { in: USUARIOS_EJEMPLO.map((u) => u.correo) }, debeCambiarClave: true },
+    data: { debeCambiarClave: false },
+  });
 
   const datosDelPrototipo = await sembrarRegistros(prisma, contrasenas, directorioEvidencias, { sectores, carreras });
   return {

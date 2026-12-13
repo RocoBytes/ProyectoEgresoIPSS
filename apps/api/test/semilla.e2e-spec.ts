@@ -140,6 +140,22 @@ describe('semilla de desarrollo (contra la base de pruebas, como ipss_api)', () 
     });
   });
 
+  it('deja sin marcar a los usuarios de ejemplo aunque la migración los haya marcado, y no toca a los demás', async () => {
+    await sembrar(prisma);
+    const ejemplo = USUARIOS_EJEMPLO.map((u) => u.correo);
+    const ajeno = `ajeno-${String(Date.now())}@ejemplo.cl`;
+    // Así quedan después de la migración del cambio de clave obligatorio: todas las cuentas marcadas.
+    await conMigrador(async (c) => {
+      await c.query('UPDATE usuario SET debe_cambiar_clave = true WHERE correo = ANY($1)', [ejemplo]);
+      await c.query("INSERT INTO usuario (correo, nombre, hash_contrasena, rol, debe_cambiar_clave) VALUES ($1, 'Ajeno', '$argon2id$hash-de-prueba', 'ASEGURAMIENTO_CALIDAD', true)", [ajeno]);
+    });
+
+    await sembrar(prisma);
+
+    const marcas = await conMigrador(async (c) => (await c.query<{ correo: string; debe_cambiar_clave: boolean }>('SELECT correo, debe_cambiar_clave FROM usuario WHERE correo = ANY($1) ORDER BY correo', [[...ejemplo, ajeno]])).rows);
+    expect(marcas).toEqual([...ejemplo.map((correo) => ({ correo, debe_cambiar_clave: false })), { correo: ajeno, debe_cambiar_clave: true }].sort((x, y) => x.correo.localeCompare(y.correo)));
+  });
+
   it('guarda la clave de ejemplo con argon2id y no pisa la contraseña de un usuario existente', async () => {
     const correo = USUARIOS_EJEMPLO[0]?.correo ?? '';
     const contrasenas = new ContrasenasService();

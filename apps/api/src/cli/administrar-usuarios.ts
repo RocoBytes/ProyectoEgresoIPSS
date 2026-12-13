@@ -22,6 +22,8 @@ export interface ResumenUsuario {
   nombre: string;
   rol: RolUsuario;
   activo: boolean;
+  /** La clave la entregó un operador y la persona todavía no la cambia (ADR 0025). */
+  debeCambiarClave: boolean;
   /** Nombres de sectores o de carreras; vacío para Calidad. */
   alcance: string[];
 }
@@ -59,7 +61,10 @@ async function cuentaPorCorreo(prisma: PrismaClient, correo: string): Promise<{ 
   return cuenta;
 }
 
-/** Crea la cuenta con su alcance y devuelve la clave temporal, que es la única vez que existe en claro. */
+/**
+ * Crea la cuenta con su alcance y devuelve la clave temporal, que es la única vez que existe en claro.
+ * La cuenta queda marcada: la persona tiene que cambiarla por una propia en su primer ingreso (ADR 0025).
+ */
 export async function crearUsuario(
   prisma: PrismaClient,
   contrasenas: Pick<ContrasenasService, 'hashear'>,
@@ -90,7 +95,7 @@ export async function crearUsuario(
   const claveTemporal = generarClave();
   const hashContrasena = await contrasenas.hashear(claveTemporal);
   await prisma.$transaction(async (tx) => {
-    const { id } = await tx.usuario.create({ data: { correo, nombre, rol, hashContrasena }, select: { id: true } });
+    const { id } = await tx.usuario.create({ data: { correo, nombre, rol, hashContrasena, debeCambiarClave: true }, select: { id: true } });
     await tx.usuarioSector.createMany({ data: sectorIds.map((sectorId) => ({ usuarioId: id, sectorId })) });
     await tx.usuarioCarrera.createMany({ data: carreraIds.map((carreraId) => ({ usuarioId: id, carreraId })) });
   });
@@ -114,7 +119,10 @@ export async function activarUsuario(prisma: PrismaClient, correo: string): Prom
   await prisma.usuario.update({ where: { id: cuenta.id }, data: { activo: true } });
 }
 
-/** Nueva clave temporal; limpia los intentos fallidos y el bloqueo, y cierra todas las sesiones abiertas. */
+/**
+ * Nueva clave temporal; limpia los intentos fallidos y el bloqueo, cierra todas las sesiones abiertas y
+ * marca la cuenta, porque la clave nueva también la conoce el operador (ADR 0025).
+ */
 export async function restablecerClave(
   prisma: PrismaClient,
   contrasenas: Pick<ContrasenasService, 'hashear'>,
@@ -125,7 +133,7 @@ export async function restablecerClave(
   const claveTemporal = generarClave();
   const hashContrasena = await contrasenas.hashear(claveTemporal);
   const { sesionesRevocadas } = await prisma.$transaction(async (tx) => {
-    await tx.usuario.update({ where: { id: cuenta.id }, data: { hashContrasena, intentosFallidos: 0, bloqueadoHasta: null, ultimoFalloEn: null } });
+    await tx.usuario.update({ where: { id: cuenta.id }, data: { hashContrasena, intentosFallidos: 0, bloqueadoHasta: null, ultimoFalloEn: null, debeCambiarClave: true } });
     const { count } = await tx.refreshToken.updateMany({ where: { usuarioId: cuenta.id, revocadoEn: null }, data: { revocadoEn: new Date() } });
     return { sesionesRevocadas: count };
   });
@@ -142,6 +150,7 @@ export async function listarUsuarios(prisma: PrismaClient, correo?: string): Pro
       nombre: true,
       rol: true,
       activo: true,
+      debeCambiarClave: true,
       sectores: { select: { sector: { select: { nombre: true } } } },
       carreras: { select: { carrera: { select: { nombre: true } } } },
     },
@@ -151,6 +160,7 @@ export async function listarUsuarios(prisma: PrismaClient, correo?: string): Pro
     nombre: f.nombre,
     rol: f.rol,
     activo: f.activo,
+    debeCambiarClave: f.debeCambiarClave,
     alcance: [...f.sectores.map((s) => s.sector.nombre), ...f.carreras.map((c) => c.carrera.nombre)].sort((a, b) => a.localeCompare(b, 'es')),
   }));
 }

@@ -1,4 +1,4 @@
-import type { RespuestaSalud } from '@ipss/shared';
+import type { RespuestaCambioClavePendiente, RespuestaSalud } from '@ipss/shared';
 
 /**
  * Error de una respuesta HTTP inesperada; conserva el estado para decidir reintentos
@@ -48,6 +48,27 @@ export function alExpirarSesion(oyente: Oyente): () => void {
 
 function emitirExpiracion(): void {
   for (const oyente of [...oyentesDeExpiracion]) oyente();
+}
+
+// El tipo compartido fija el código: si la API lo cambia, esto deja de compilar (ADR 0025).
+const CAMBIO_CLAVE_PENDIENTE: RespuestaCambioClavePendiente['codigo'] = 'CAMBIO_DE_CLAVE_PENDIENTE';
+
+const oyentesDeCambioDeClave = new Set<Oyente>();
+
+/**
+ * Avisa cuando la API rechaza una petición porque la cuenta tiene una clave temporal: pasa en una
+ * pestaña que cargó la sesión antes de que un operador restableciera la clave. Devuelve la función
+ * para dejar de escuchar. La petición se rechaza igual, con su ErrorApi.
+ */
+export function alExigirCambioDeClave(oyente: Oyente): () => void {
+  oyentesDeCambioDeClave.add(oyente);
+  return () => {
+    oyentesDeCambioDeClave.delete(oyente);
+  };
+}
+
+function exigeCambioDeClave(estado: number, cuerpo: unknown): boolean {
+  return estado === 403 && typeof cuerpo === 'object' && cuerpo !== null && 'codigo' in cuerpo && cuerpo.codigo === CAMBIO_CLAVE_PENDIENTE;
 }
 
 // Un solo POST /renovar a la vez: con la rotación del refresh token, dos llamadas
@@ -128,6 +149,7 @@ function mensajeDe(cuerpo: unknown, estado: number): string {
 async function comprobar(respuesta: Response): Promise<void> {
   if (respuesta.ok) return;
   const cuerpo = await leerCuerpo(respuesta);
+  if (exigeCambioDeClave(respuesta.status, cuerpo)) for (const oyente of [...oyentesDeCambioDeClave]) oyente();
   throw new ErrorApi(respuesta.status, mensajeDe(cuerpo, respuesta.status), cuerpo);
 }
 

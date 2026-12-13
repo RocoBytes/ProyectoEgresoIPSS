@@ -19,7 +19,9 @@ describe('administración de usuarios por línea de comandos (e2e contra Postgre
     return linea.slice(linea.indexOf(': ') + 2);
   };
   const ingresar = (c: string, contrasena: string) => pedir<{ message?: string }>(ap.url, 'POST', '/api/acceso/ingresar', { cuerpo: { correo: c, contrasena } });
-  const fila = async (c: string) => (await conMigrador((cl) => cl.query<{ activo: boolean; intentos_fallidos: number; bloqueado_hasta: Date | null; hash_contrasena: string }>('SELECT activo, intentos_fallidos, bloqueado_hasta, hash_contrasena FROM usuario WHERE correo = $1', [c]))).rows[0];
+  const fila = async (c: string) => (await conMigrador((cl) => cl.query<{ activo: boolean; intentos_fallidos: number; bloqueado_hasta: Date | null; hash_contrasena: string; debe_cambiar_clave: boolean }>('SELECT activo, intentos_fallidos, bloqueado_hasta, hash_contrasena, debe_cambiar_clave FROM usuario WHERE correo = $1', [c]))).rows[0];
+  const cambiarClave = (cookies: Record<string, string>, claveActual: string) =>
+    pedir(ap.url, 'POST', '/api/acceso/cambiar-clave', { cookies, cuerpo: { claveActual, claveNueva: 'una frase propia y bastante larga' } });
 
   beforeAll(async () => {
     ap = await levantarApp();
@@ -49,6 +51,33 @@ describe('administración de usuarios por línea de comandos (e2e contra Postgre
     expect(salida.filter((l) => l.includes(clave))).toHaveLength(1);
     expect(avisos.join('\n')).not.toContain(clave);
     expect(avisos.join('\n')).toContain('canal seguro');
+  });
+
+  it('crear deja la cuenta marcada: entra con la clave temporal, pero solo ve su perfil hasta cambiarla', async () => {
+    expect(await ejecutar('crear', '--correo', correo('marca'), '--nombre', 'Marca', '--rol', 'ASEGURAMIENTO_CALIDAD')).toBe(0);
+    expect(await fila(correo('marca'))).toMatchObject({ debe_cambiar_clave: true });
+    expect(avisos.join('\n')).toContain('deberá cambiarla por una propia en su primer ingreso');
+    const r = await ingresar(correo('marca'), claveDe());
+    expect(r.estado).toBe(200);
+    const cookies = cookiesDe(sesionDe(r));
+    expect((await pedir(ap.url, 'GET', '/api/acceso/yo', { cookies })).cuerpo).toMatchObject({ debeCambiarClave: true });
+    expect((await pedir(ap.url, 'GET', '/api/catalogos', { cookies })).cuerpo).toMatchObject({ statusCode: 403, codigo: 'CAMBIO_DE_CLAVE_PENDIENTE' });
+  });
+
+  it('restablecer la clave vuelve a marcar una cuenta que ya había elegido la suya', async () => {
+    await ejecutar('crear', '--correo', correo('remarca'), '--nombre', 'Remarca', '--rol', 'ASEGURAMIENTO_CALIDAD');
+    const temporal = claveDe();
+    expect((await cambiarClave(cookiesDe(sesionDe(await ingresar(correo('remarca'), temporal))), temporal)).estado).toBe(204);
+    expect(await fila(correo('remarca'))).toMatchObject({ debe_cambiar_clave: false });
+    salida = [];
+    avisos = [];
+
+    expect(await ejecutar('restablecer-clave', '--correo', correo('remarca'))).toBe(0);
+
+    expect(await fila(correo('remarca'))).toMatchObject({ debe_cambiar_clave: true });
+    expect(avisos.join('\n')).toContain('deberá cambiarla por una propia en su primer ingreso');
+    const cookies = cookiesDe(sesionDe(await ingresar(correo('remarca'), claveDe())));
+    expect((await pedir(ap.url, 'GET', '/api/acceso/yo', { cookies })).cuerpo).toMatchObject({ debeCambiarClave: true });
   });
 
   it('crea directores de carrera y de calidad, y cada una con su regla de alcance', async () => {
@@ -125,6 +154,22 @@ describe('administración de usuarios por línea de comandos (e2e contra Postgre
     expect(texto).not.toMatch(/argon2/i);
     expect(texto).not.toContain(hash);
     expect(formatearListado([])).toEqual(['No hay cuentas.']);
+  });
+
+  it('listar indica qué cuentas tienen una clave temporal pendiente de cambio', async () => {
+    await ejecutar('crear', '--correo', correo('temporal'), '--nombre', 'Temporal', '--rol', 'ASEGURAMIENTO_CALIDAD');
+    await ejecutar('crear', '--correo', correo('propia'), '--nombre', 'Propia', '--rol', 'ASEGURAMIENTO_CALIDAD');
+    const lineas = salida.filter((l) => l.startsWith('Clave temporal de'));
+    const clavePropia = lineas[1]?.slice((lineas[1]?.indexOf(': ') ?? 0) + 2) ?? '';
+    expect((await cambiarClave(cookiesDe(sesionDe(await ingresar(correo('propia'), clavePropia))), clavePropia)).estado).toBe(204);
+    salida = [];
+
+    expect(await ejecutar('listar')).toBe(0);
+
+    const filaDe = (c: string): string[] => salida.find((l) => l.startsWith(c))?.split(/\s{2,}/) ?? [];
+    expect(salida[0]?.split(/\s{2,}/)).toEqual(['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'CLAVE', 'ALCANCE']);
+    expect(filaDe(correo('temporal'))).toEqual([correo('temporal'), 'Temporal', 'ASEGURAMIENTO_CALIDAD', 'activa', 'temporal', '—']);
+    expect(filaDe(correo('propia'))).toEqual([correo('propia'), 'Propia', 'ASEGURAMIENTO_CALIDAD', 'activa', 'propia', '—']);
   });
 
   it('un correo inexistente es un error de datos (1) y los argumentos incorrectos devuelven 2', async () => {

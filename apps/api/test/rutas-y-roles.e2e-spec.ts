@@ -2,7 +2,7 @@ import { Controller, Get, Logger, type Type } from '@nestjs/common';
 import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
-import { CLAVE_PUBLICA, CLAVE_ROLES, Publica, Roles, TODOS_LOS_ROLES } from '../src/acceso/roles';
+import { CLAVE_ADMITE_CLAVE_TEMPORAL, CLAVE_PUBLICA, CLAVE_ROLES, Publica, Roles, TODOS_LOS_ROLES } from '../src/acceso/roles';
 import { CONFIGURACION, type Configuracion } from '../src/configuracion';
 import { conMigrador, crearUsuario, ingresar, levantarApp, pedir, sesionDe, cookiesDe, JWT_SECRETO_PRUEBAS, URL_API, type AppDePruebas, type RolPrueba, DIRECTORIO_EVIDENCIAS_PRUEBAS } from './ayudas/acceso';
 
@@ -42,8 +42,9 @@ class ControladorRoles {
 
 const config: Configuracion = { urlBaseDeDatos: URL_API, puerto: 0, host: '127.0.0.1', saltosProxy: 1, jwtSecreto: JWT_SECRETO_PRUEBAS, directorioEvidencias: DIRECTORIO_EVIDENCIAS_PRUEBAS };
 
-// Lista los handlers HTTP de los controladores del módulo que no declaran @Roles ni @Publica.
-async function handlersSinDeclarar(extra: Type[] = []): Promise<{ total: number; sinDeclarar: string[] }> {
+// Lista los handlers HTTP de los controladores del módulo que no declaran @Roles ni @Publica,
+// y los que una cuenta con clave temporal puede usar (@AdmiteClaveTemporal).
+async function handlersSinDeclarar(extra: Type[] = []): Promise<{ total: number; sinDeclarar: string[]; admitenClaveTemporal: string[] }> {
   const modulo = await Test.createTestingModule({ imports: [AppModule, DiscoveryModule], controllers: extra })
     .overrideProvider(CONFIGURACION)
     .useValue(config)
@@ -52,6 +53,7 @@ async function handlersSinDeclarar(extra: Type[] = []): Promise<{ total: number;
     const reflector = new Reflector();
     const escaner = new MetadataScanner();
     const sinDeclarar: string[] = [];
+    const admitenClaveTemporal: string[] = [];
     let total = 0;
     for (const envoltorio of modulo.get(DiscoveryService).getControllers()) {
       const instance: unknown = envoltorio.instance;
@@ -66,9 +68,10 @@ async function handlersSinDeclarar(extra: Type[] = []): Promise<{ total: number;
         const objetivos = [handler, metatype];
         const declarado = reflector.getAllAndOverride<unknown>(CLAVE_ROLES, objetivos) !== undefined || reflector.getAllAndOverride<unknown>(CLAVE_PUBLICA, objetivos) === true;
         if (!declarado) sinDeclarar.push(`${metatype.name}.${nombre}`);
+        if (reflector.getAllAndOverride<unknown>(CLAVE_ADMITE_CLAVE_TEMPORAL, objetivos) === true) admitenClaveTemporal.push(`${metatype.name}.${nombre}`);
       }
     }
-    return { total, sinDeclarar };
+    return { total, sinDeclarar, admitenClaveTemporal };
   } finally {
     await modulo.close();
   }
@@ -159,6 +162,11 @@ describe('auditoría de rutas', () => {
     expect(sinDeclarar).toEqual([]);
     // Salud y las cuatro de acceso: si el recorrido no ve nada, la auditoría no estaría auditando.
     expect(total).toBeGreaterThanOrEqual(5);
+  });
+
+  it('con una clave temporal solo se admiten /yo y /cambiar-clave (ADR 0025)', async () => {
+    const { admitenClaveTemporal } = await handlersSinDeclarar();
+    expect(admitenClaveTemporal.sort()).toEqual(['AccesoController.cambiarClave', 'AccesoController.yo']);
   });
 
   it('la auditoría detecta un handler sin declarar', async () => {

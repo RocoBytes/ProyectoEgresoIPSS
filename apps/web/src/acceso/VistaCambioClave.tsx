@@ -19,13 +19,21 @@ interface Props {
   alEnviar: (evento: FormEvent<HTMLFormElement>) => void;
   enviando: boolean;
   aviso: AvisoCambioClave | null;
+  /** La cuenta tiene una clave temporal: no hay a dónde volver hasta cambiarla (ADR 0025). */
+  obligatorio: boolean;
+  alCerrarSesion: () => void;
 }
 
+const CLASE_ENLACE_SECUNDARIO = 'text-[12.5px] font-semibold text-azul-osc hover:underline hover:underline-offset-[3px]';
+
 /** Presentacional: la pantalla de cambio de contraseña, con el mismo marco que la de ingreso. */
-export function VistaCambioClave({ registrar, errores, alEnviar, enviando, aviso }: Props) {
+export function VistaCambioClave({ registrar, errores, alEnviar, enviando, aviso, obligatorio, alCerrarSesion }: Props) {
   return (
     <MarcoAcceso>
-      <h1 className="text-2xl leading-[1.2] font-bold tracking-[-0.01em] text-balance text-navy">Cambia tu contraseña</h1>
+      <div>
+        <h1 className="text-2xl leading-[1.2] font-bold tracking-[-0.01em] text-balance text-navy">Cambia tu contraseña</h1>
+        {obligatorio && <p className="mt-1.5 text-texto-2">Tu cuenta tiene una contraseña temporal. Elige una propia para continuar.</p>}
+      </div>
 
       {aviso !== null && (
         <Aviso tipo={aviso.tipo} titulo={aviso.titulo} rol="alert">
@@ -72,12 +80,15 @@ export function VistaCambioClave({ registrar, errores, alEnviar, enviando, aviso
         </button>
 
         <div>
-          <Link
-            to="/"
-            className="text-[12.5px] font-semibold text-azul-osc hover:underline hover:underline-offset-[3px]"
-          >
-            Volver
-          </Link>
+          {obligatorio ? (
+            <button type="button" onClick={alCerrarSesion} className={`cursor-pointer ${CLASE_ENLACE_SECUNDARIO}`}>
+              Cerrar sesión
+            </button>
+          ) : (
+            <Link to="/" className={CLASE_ENLACE_SECUNDARIO}>
+              Volver
+            </Link>
+          )}
         </div>
       </form>
     </MarcoAcceso>

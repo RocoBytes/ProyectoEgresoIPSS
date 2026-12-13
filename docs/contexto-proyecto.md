@@ -96,6 +96,8 @@ Archivos: 20 MB como máximo. HEIC se rechaza con un mensaje que pide convertir 
 
 Acceso: el error de credenciales es genérico. Al tercer fallo se avisa que quedan dos intentos y al quinto la cuenta se bloquea 15 minutos con cuenta regresiva.
 
+Cambio de contraseña (ADR 0025): al menos 15 caracteres y como máximo 256, distinta de la actual, y exige la actual. Una cuenta creada o restablecida por línea de comandos queda marcada con `debe_cambiar_clave`, porque su clave la conoce el operador que la entregó. Mientras esté marcada, la API responde 403 `CAMBIO_DE_CLAVE_PENDIENTE` a todo salvo `/yo`, el cambio de clave, renovar, salir y `/salud`, y la web la lleva a «Cambia tu contraseña» en modo obligatorio. Cambiarla quita la marca. La migración que creó la columna marcó todas las cuentas existentes; la semilla de desarrollo desmarca a sus usuarios de ejemplo.
+
 Panel:
 - Filtros de año, sector, carrera y procedencia de la información. El año de un ajuste es el de su fecha de solicitud.
 - Total del año incluye anulados; «vigentes» los excluye.
@@ -119,7 +121,7 @@ Dieciséis tablas previstas. La validación ya probó seis con sus reglas: `reun
 - `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales.
 - `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales.
 - `version_malla`: carrera, año, vigente desde, archivo y quién la subió. Única por carrera y año.
-- `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos y bloqueado hasta.
+- `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos, bloqueado hasta y `debe_cambiar_clave`.
 - `refresh_token`: usuario, hash, expira en y revocado en.
 - `reunion`: sector (nulo en el histórico), canal (tipo de instancia), fecha, instancia, participantes de texto libre (histórico), creada por y creada en. Antes se llamaba `sesion`.
 - `participante`: reunión, nombre, profesión, cargo, organización, tipo de vínculo y orden. Es la foto de esa reunión; la API solo inserta y nunca actualiza.

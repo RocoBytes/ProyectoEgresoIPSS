@@ -24,6 +24,6 @@ Producción la instala y opera TI del IPSS, que recibe imágenes y una guía. Ha
 ## Consecuencias
 
 - No hay forma de quitar un sector o una carrera del alcance de una cuenta, porque el rol no tiene DELETE sobre `usuario_sector` ni `usuario_carrera`. Crear otra cuenta tampoco sirve, porque el correo es único. Corregir un alcance mal cargado exige una decisión del dueño del proyecto: dar ese permiso a `ipss_api` o hacerlo con el rol migrador. Hasta entonces, el alcance se revisa antes de crear la cuenta.
-- Cada persona cambia la clave temporal desde la aplicación, en «Cambiar contraseña» del menú de usuario (ADR 0025).
+- `crear` y `restablecer-clave` dejan la cuenta marcada: al primer ingreso la persona debe reemplazar la clave temporal por una propia antes de usar la aplicación. Después puede volver a cambiarla desde «Cambiar contraseña» en el menú de usuario (ADR 0025).
 - Quien ejecuta el comando ve la clave en su terminal; el historial del shell no la guarda porque no es un argumento. El operador es quien debe cuidar el canal de entrega.
 - Los comandos se prueban llamando a sus funciones (`cargarCatalogos`, `principal`) contra la base de pruebas, sin lanzar procesos.

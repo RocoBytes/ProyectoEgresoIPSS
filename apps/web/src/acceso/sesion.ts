@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import type { CambioClave, UsuarioActual } from '@ipss/shared';
-import { alExpirarSesion, renovarSesion, solicitarJson, solicitarSinContenido } from '../api/cliente';
+import { alExigirCambioDeClave, alExpirarSesion, renovarSesion, solicitarJson, solicitarSinContenido } from '../api/cliente';
 
 export const CLAVE_SESION = ['yo'] as const;
 
@@ -107,5 +107,27 @@ export function useExpiracionDeSesion(): void {
         cliente.clear();
       }),
     [cliente, navegar],
+  );
+}
+
+/** Marca la sesión en memoria; con la marca, RutaProtegida lleva al cambio de clave en modo obligatorio. */
+export function marcarCambioDeClave(cliente: QueryClient, debeCambiarClave: boolean): void {
+  cliente.setQueryData<UsuarioActual>(CLAVE_SESION, (usuario) => (usuario === undefined ? usuario : { ...usuario, debeCambiarClave }));
+}
+
+/**
+ * Si una petición responde 403 CAMBIO_DE_CLAVE_PENDIENTE, la sesión en memoria está desactualizada
+ * (un operador restableció la clave después de cargar /yo): se marca y se vuelve a pedir /yo, para que
+ * RutaProtegida lleve al cambio de clave.
+ */
+export function useCambioDeClaveExigido(): void {
+  const cliente = useQueryClient();
+  useEffect(
+    () =>
+      alExigirCambioDeClave(() => {
+        marcarCambioDeClave(cliente, true);
+        void cliente.invalidateQueries({ queryKey: CLAVE_SESION });
+      }),
+    [cliente],
   );
 }

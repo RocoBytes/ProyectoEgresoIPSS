@@ -52,8 +52,9 @@ function leerOpciones(args: string[]): Opciones | undefined {
 
 export function formatearListado(usuarios: readonly ResumenUsuario[]): string[] {
   if (usuarios.length === 0) return ['No hay cuentas.'];
-  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol, u.activo ? 'activa' : 'inactiva', u.alcance.join('; ') || '—']);
-  const encabezado = ['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'ALCANCE'];
+  // CLAVE «temporal»: la entregó un operador y la persona tendrá que cambiarla al ingresar (ADR 0025).
+  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol, u.activo ? 'activa' : 'inactiva', u.debeCambiarClave ? 'temporal' : 'propia', u.alcance.join('; ') || '—']);
+  const encabezado = ['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'CLAVE', 'ALCANCE'];
   const anchos = encabezado.map((h, i) => Math.max(h.length, ...filas.map((f) => (f[i] ?? '').length)));
   const linea = (f: string[]): string => f.map((c, i) => c.padEnd(anchos[i] ?? 0)).join('  ').trimEnd();
   return [linea(encabezado), ...filas.map(linea)];
@@ -122,7 +123,7 @@ export async function principal(args: string[], dependencias: Dependencias = {})
 /** La clave se muestra una sola vez, por la salida normal y nunca por un logger. */
 function mostrarClave(salida: (l: string) => void, error: (l: string) => void, correo: string, clave: string): void {
   salida(`Clave temporal de ${correo}: ${clave}`);
-  error('Entrégala por un canal seguro: no se vuelve a mostrar y sigue vigente hasta el próximo restablecimiento.');
+  error('Entrégala por un canal seguro: no se vuelve a mostrar, y la persona deberá cambiarla por una propia en su primer ingreso.');
 }
 
 // Solo corre al ejecutar el archivo, no al importarlo desde una prueba. Permitido con NODE_ENV=production: es la vía de TI.

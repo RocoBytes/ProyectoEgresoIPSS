@@ -112,10 +112,11 @@ export class AccesoService {
   }
 
   /**
-   * Cambio voluntario de la clave (ADR 0025). Equivocarse en la actual cuenta como un ingreso fallido
-   * y comparte su contador: si no, esta ruta serviría para probar contraseñas sin el bloqueo del ingreso.
-   * Si sale bien, en una transacción: hash nuevo, fallos limpios y las demás sesiones de la cuenta
-   * cerradas; la sesión `familiaActual`, desde donde se hizo el cambio, sigue viva.
+   * Cambio de la clave, voluntario u obligatorio (ADR 0025). Equivocarse en la actual cuenta como un
+   * ingreso fallido y comparte su contador: si no, esta ruta serviría para probar contraseñas sin el
+   * bloqueo del ingreso. Si sale bien, en una transacción: hash nuevo, fallos limpios, la marca de clave
+   * temporal quitada y las demás sesiones de la cuenta cerradas; la sesión `familiaActual`, desde donde
+   * se hizo el cambio, sigue viva.
    */
   async cambiarClave(usuarioId: string, familiaActual: string, claveActual: string, claveNueva: string): Promise<ResultadoCambioClave> {
     // Antes de reservar el intento: compararlas no revela nada de la contraseña guardada.
@@ -133,7 +134,7 @@ export class AccesoService {
       // Condicional como en el ingreso: si otra petición bloqueó la cuenta mientras se verificaba, no se cambia.
       const { count } = await tx.usuario.updateMany({
         where: { id: usuarioId, ...sinBloqueoVigente(ahora) },
-        data: { hashContrasena, ...SIN_FALLOS },
+        data: { hashContrasena, ...SIN_FALLOS, debeCambiarClave: false },
       });
       if (count === 0) return false;
       await tx.refreshToken.updateMany({ where: { usuarioId, revocadoEn: null, familia: { not: familiaActual } }, data: { revocadoEn: ahora } });
@@ -223,7 +224,7 @@ export class AccesoService {
 
   /** Null si el usuario no existe o está inactivo. */
   async perfil(usuarioId: string): Promise<UsuarioActual | null> {
-    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { id: true, nombre: true, correo: true, rol: true, activo: true } });
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { id: true, nombre: true, correo: true, rol: true, activo: true, debeCambiarClave: true } });
     if (usuario === null || !usuario.activo) return null;
     return {
       id: usuario.id,
@@ -233,6 +234,7 @@ export class AccesoService {
       etiquetaRol: ETIQUETAS_ROL[usuario.rol],
       alcance: await this.alcance.alcanceDe({ id: usuario.id, rol: usuario.rol }),
       puedeCrear: usuario.rol !== 'ASEGURAMIENTO_CALIDAD',
+      debeCambiarClave: usuario.debeCambiarClave,
     };
   }
 

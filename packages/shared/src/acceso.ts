@@ -30,6 +30,22 @@ export interface UsuarioActual {
   alcance: Alcance;
   /** Falso para Aseguramiento de la Calidad: el botón «Nueva sesión» no se muestra. */
   puedeCrear: boolean;
+  /**
+   * La contraseña la entregó un operador (cuenta nueva o clave restablecida): hasta cambiarla, la API
+   * responde 403 `CAMBIO_DE_CLAVE_PENDIENTE` a todo salvo /yo y /cambiar-clave (ADR 0025).
+   */
+  debeCambiarClave: boolean;
+}
+
+/**
+ * 403 de cualquier ruta con sesión mientras la cuenta tiene una clave temporal (ADR 0025). El
+ * `codigo` distingue este 403 del de falta de permisos, para que la web lleve al cambio de clave.
+ */
+export interface RespuestaCambioClavePendiente {
+  statusCode: 403;
+  message: 'Debes cambiar tu contraseña temporal antes de continuar.';
+  codigo: 'CAMBIO_DE_CLAVE_PENDIENTE';
+  idPeticion?: string;
 }
 
 /** 401 de POST /ingresar: idéntico exista o no el correo. */

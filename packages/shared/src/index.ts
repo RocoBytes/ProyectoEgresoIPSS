@@ -11,6 +11,7 @@ export type {
   ErrorValidacion,
   PoliticaClave,
   ReferenciaNombrada,
+  RespuestaCambioClavePendiente,
   RespuestaErrorValidacion,
   RespuestaCredencialesIncorrectas,
   RespuestaCuentaBloqueada,

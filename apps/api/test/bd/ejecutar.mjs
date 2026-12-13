@@ -34,3 +34,8 @@ ejecutar('node', ['migracion-longitud.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
 });
+// El cambio de clave obligatorio marca las cuentas que ya existían al migrar: se prueba igual, con filas previas.
+ejecutar('node', ['migracion-debe-cambiar-clave.mjs'], {
+  cwd: import.meta.dirname,
+  env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
+});
