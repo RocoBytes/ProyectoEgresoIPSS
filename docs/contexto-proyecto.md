@@ -87,7 +87,7 @@ Reunión:
 - El acta en PDF es obligatoria; las fotos son opcionales, hasta 10.
 - Cada participante lleva nombre y tipo de vínculo (`ACADEMICO`, `EMPLEADOR`, `EGRESADO`, `COLEGIO_PROFESIONAL`, `OTRO`). Cargo y organización son obligatorios para empleadores y colegios profesionales; la profesión es opcional. Una reunión admite entre 1 y 50 participantes, en el orden en que se escribieron.
 - Los participantes son una foto de esa reunión: no hay directorio de personas ni identidad entre reuniones.
-- Solo se vinculan ajustes abiertos de una carrera del sector de la reunión, que el usuario pueda modificar y que no estén ya en otra reunión. La operación reemplaza el conjunto completo, así que sirve para agregar y para quitar.
+- Solo se vinculan ajustes abiertos de una carrera del sector de la reunión, que el usuario pueda modificar y que no estén ya en otra reunión. La operación reemplaza el conjunto completo, así que sirve para agregar y para quitar. Quitar exige el mismo alcance: nadie desvincula un ajuste de una carrera que no puede modificar.
 - Un ajuste cerrado o anulado no se desvincula; si se cerró después de vincularse, conserva el vínculo. Una reunión histórica no tiene sector y no admite ajustes vinculados.
 
 Los ajustes históricos conservan su nivel de impacto, su fecha comprometida, su evidencia de origen y su reunión; no se migran ni se borran.

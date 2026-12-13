@@ -235,8 +235,8 @@ export class ReunionesService {
 
   /**
    * Reemplaza el conjunto de ajustes vinculados. Solo entran ajustes ABIERTOS de una carrera del sector de la
-   * reunión, sobre carreras que el usuario puede modificar, y que no estén ya en otra reunión. Quitar deja el
-   * vínculo en nulo: no se borra nada. La base sigue siendo la autoridad final ante una carrera.
+   * reunión, sobre carreras que el usuario puede modificar, y que no estén ya en otra reunión. Quitar exige el
+   * mismo alcance y deja el vínculo en nulo: no se borra nada. La base sigue siendo la autoridad final ante una carrera.
    */
   async reemplazarVinculos(usuario: UsuarioAutenticado, id: string, registroIds: string[]): Promise<DetalleReunion> {
     const reunion = await this.prisma.reunion.findUnique({ where: { id }, select: { sectorId: true, sector: { select: { nombre: true } } } });
@@ -254,7 +254,10 @@ export class ReunionesService {
             where: { id: { in: ids } },
             select: { id: true, correlativo: true, estado: true, reunionId: true, carreraId: true, carrera: { select: { nombre: true, sectorId: true } } },
           }),
-      this.prisma.registro.findMany({ where: { reunionId: id }, select: { id: true, correlativo: true, estado: true } }),
+      this.prisma.registro.findMany({
+        where: { reunionId: id },
+        select: { id: true, correlativo: true, estado: true, carreraId: true, carrera: { select: { nombre: true } } },
+      }),
     ]);
     if (elegidos.length !== ids.length) throw this.error400([{ campo: 'registroIds', mensaje: SIN_AJUSTES }]);
 
@@ -279,6 +282,13 @@ export class ReunionesService {
     }
 
     const quitados = actuales.filter((a) => !ids.includes(a.id));
+    // Quitar cambia el ajuste igual que agregarlo: que la reunión sea del sector no basta. El alcance va antes
+    // que el estado, para que a quien no puede modificar el ajuste no se le responda nada sobre él.
+    for (const r of quitados) {
+      if (!(await this.alcance.puedeModificarCarrera(usuario, r.carreraId))) {
+        throw new ForbiddenException(await this.alcance.motivoDeConsulta(usuario, r.carrera.nombre, 'este ajuste'));
+      }
+    }
     const quitadosNoAbiertos = quitados.filter((a) => a.estado !== 'ABIERTO');
     if (quitadosNoAbiertos.length > 0) {
       throw new ConflictException(`Estos ajustes están cerrados o anulados y no se pueden desvincular: ${correlativos(quitadosNoAbiertos)}.`);

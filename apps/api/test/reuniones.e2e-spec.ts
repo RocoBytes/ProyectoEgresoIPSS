@@ -304,6 +304,53 @@ describe('reuniones: alta con acta, listado y detalle', () => {
       expect(calidad.estado).toBe(403);
     });
 
+    it('exige el mismo alcance para desvincular un ajuste de otra carrera', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const propio = await crearAjuste(e.carreraA);
+      const ajeno = await crearAjuste(e.carreraA2);
+      expect((await vincular(reunion, [propio.id, ajeno.id])).estado).toBe(200);
+
+      // El director de carrera A no puede quitar el ajuste de A2, aunque la reunión sea de su sector,
+      // y el rechazo no deja a medias lo suyo: el ajuste propio nuevo tampoco se vincula.
+      const nuevoPropio = await crearAjuste(e.carreraA);
+      const quitar = await vincular(reunion, [propio.id, nuevoPropio.id], cCar);
+      expect(quitar.estado).toBe(403);
+      expect(await reunionDeAjuste(nuevoPropio.id)).toBeNull();
+      const alAgregar = await vincular(reunion, [propio.id, ajeno.id, (await crearAjuste(e.carreraA2)).id], cCar);
+      expect(alAgregar.estado).toBe(403);
+      expect(quitar.cuerpo.message).toBe(alAgregar.cuerpo.message);
+      expect(await reunionDeAjuste(ajeno.id)).toBe(reunion);
+      expect(await reunionDeAjuste(propio.id)).toBe(reunion);
+    });
+
+    it('sin alcance, quitar un ajuste cerrado de otra carrera responde 403 antes que el 409 del cierre', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const ajeno = await crearAjuste(e.carreraA2);
+      expect((await vincular(reunion, [ajeno.id])).estado).toBe(200);
+      await cerrarAjuste(ajeno.id);
+
+      const quitar = await vincular(reunion, [], cCar);
+      expect(quitar.estado).toBe(403);
+      const alAgregar = await vincular(reunion, [ajeno.id, (await crearAjuste(e.carreraA2)).id], cCar);
+      expect(alAgregar.estado).toBe(403);
+      expect(quitar.cuerpo.message).toBe(alAgregar.cuerpo.message);
+      expect(await reunionDeAjuste(ajeno.id)).toBe(reunion);
+    });
+
+    it('el director de carrera sigue cambiando sus ajustes sin tocar los de otra carrera', async () => {
+      const reunion = (await crear(datos())).cuerpo.reunion.id;
+      const propio = await crearAjuste(e.carreraA);
+      const ajeno = await crearAjuste(e.carreraA2);
+      expect((await vincular(reunion, [propio.id, ajeno.id])).estado).toBe(200);
+
+      const otroPropio = await crearAjuste(e.carreraA);
+      const cambio = await vincular(reunion, [ajeno.id, otroPropio.id], cCar);
+      expect(cambio.estado).toBe(200);
+      expect(await reunionDeAjuste(propio.id)).toBeNull();
+      expect(await reunionDeAjuste(otroPropio.id)).toBe(reunion);
+      expect(await reunionDeAjuste(ajeno.id)).toBe(reunion);
+    });
+
     it('una reunión histórica sin sector no admite vínculos', async () => {
       const historica = await uno<{ id: string }>(
         "INSERT INTO reunion (canal_id, fecha, instancia, participantes, creado_por) VALUES ($1, '2025-03-10', 'Comité histórico', '{}', $2) RETURNING id",
