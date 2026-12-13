@@ -107,6 +107,8 @@ try {
   levantarProxy({ PROXIES_ADICIONALES: subred });
   const deConfianza = pedir(inventados);
   comprobar('se respeta el X-Forwarded-For del proxy de confianza', deConfianza.xff, `${IP_INVENTADA}, ${deConfianza.ip}`);
+  const conEncabezado = pedir({ ...inventados, 'X-Ipss-Proxy': 'cualquier-valor' });
+  comprobar('un X-Ipss-Proxy cualquiera no cambia nada sin SECRETO_PROXY', conEncabezado.xff, `${IP_INVENTADA}, ${conEncabezado.ip}`);
 
   console.log('\n== Modo autónomo sin proxies adicionales: igual que antes');
   levantarProxy({});

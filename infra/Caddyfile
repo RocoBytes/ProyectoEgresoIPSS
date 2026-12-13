@@ -15,8 +15,8 @@
 
 	# Detrás de Traefik (ADR 0024) solo él conoce SECRETO_PROXY y lo agrega a cada petición que reenvía. Si no viene,
 	# la petición llegó directo desde otro contenedor de esa red compartida: sus X-Forwarded-* se descartan para que no
-	# pueda elegir la IP que ve la API. En modo autónomo SECRETO_PROXY está vacío y nada cambia.
-	@sin_secreto expression `{header.X-Ipss-Proxy} != "{$SECRETO_PROXY}"`
+	# pueda elegir la IP que ve la API. En modo autónomo SECRETO_PROXY está vacío, el matcher nunca se cumple y nada cambia.
+	@sin_secreto expression `"{$SECRETO_PROXY}" != "" && {header.X-Ipss-Proxy} != "{$SECRETO_PROXY}"`
 	request_header @sin_secreto -X-Forwarded-For
 	request_header @sin_secreto -X-Forwarded-Proto
 	request_header @sin_secreto -X-Forwarded-Host

@@ -13,7 +13,7 @@ No se puede confiar solo en la IP de Traefik, porque cambia cada vez que el cont
 
 - **Traefik agrega un secreto.** El middleware `ipss-secreto` se declara en las etiquetas de nuestro `proxy`, no en la configuración de Traefik. Agrega `X-Ipss-Proxy: <SECRETO_PROXY>` en el router HTTPS. Traefik reemplaza cualquier valor que mande el cliente.
 - **Caddy solo respeta los `X-Forwarded-*` si viene el secreto.** Si `X-Ipss-Proxy` no coincide con `SECRETO_PROXY`, se descartan `X-Forwarded-For`, `X-Forwarded-Proto` y `X-Forwarded-Host` antes del `reverse_proxy`. Caddy los arma con la IP real del contenedor que le habló. El encabezado del secreto nunca llega a la API ni a la web.
-- **En modo autónomo nada cambia.** `SECRETO_PROXY` queda vacío, y una petición sin el encabezado coincide con el secreto vacío. En `compose.traefik.yaml` la variable es obligatoria: si falta, Compose se detiene.
+- **En modo autónomo nada cambia.** `SECRETO_PROXY` queda vacío y la regla no se aplica, aunque el cliente mande `X-Ipss-Proxy`. En `compose.traefik.yaml` la variable es obligatoria: si falta, Compose se detiene.
 - **Prueba propia:** `npm run test:proxy` levanta el Caddyfile real con un upstream que responde con los encabezados que recibe. Comprueba los dos modos desde un contenedor de la red de Traefik.
 
 ## Consecuencias
