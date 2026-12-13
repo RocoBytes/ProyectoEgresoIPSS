@@ -37,6 +37,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - `npm run test:bd`: solo las 26 pruebas de reglas de base, con el rol `ipss_api`. Corren sobre `bd-pruebas` (127.0.0.1:55433, en memoria), que se recrea en cada corrida.
 - `npm run catalogos -- <planilla.xlsx | -> [--prueba]`: carga los catálogos desde una planilla en una sola transacción (ADR 0018). `-- --plantilla <salida.xlsx | ->` genera una de ejemplo.
 - `npm run usuarios -- <crear|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018).
+- `npm run openapi`: compila la API y escribe `docs/openapi.json`. Correrlo después de cambiar una ruta o un DTO; `test/openapi.e2e-spec.ts` falla si el archivo quedó desactualizado (ADR 0026).
 - `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los tres flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
 - `npm run test:proxy`: con el Caddyfile real en contenedores propios, comprueba qué X-Forwarded-* llegan a la API detrás de Traefik y en modo autónomo (ADR 0024).
@@ -59,7 +60,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - Archivos: primero se guarda el archivo, luego se inserta la fila dentro de la transacción; si la transacción falla, se borra el archivo.
 - Fechas sin hora: texto `AAAA-MM-DD` de punta a punta. Nunca un `Date` de JavaScript para una columna DATE, porque en Santiago muestra el día anterior. Las marcas de tiempo son `timestamptz` y se muestran en America/Santiago.
 - Sin variantes `Sync` de `fs` ni de `crypto` dentro de una petición. El hash de un archivo se calcula por stream.
-- La API se documenta con OpenAPI (RNF-12).
+- La API se documenta con OpenAPI (RNF-12) en `docs/openapi.json`. Los DTO llevan `@ApiProperty` explícito porque el plugin de `@nestjs/swagger` no corre con `tsc`; las subidas multipart usan `@CuerpoMultipart` (ADR 0026).
 
 ## Base de datos
 

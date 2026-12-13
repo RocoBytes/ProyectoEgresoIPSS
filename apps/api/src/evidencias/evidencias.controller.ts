@@ -1,7 +1,9 @@
 import { pipeline } from 'node:stream/promises';
 import { BadRequestException, Controller, Logger, Get, Param, ParseUUIDPipe, Res } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Roles, TODOS_LOS_ROLES } from '../acceso/roles';
+import { BINARIO, ParametroId, RespuestaDeError } from '../openapi/decoradores';
 import { EvidenciasService } from './evidencias.service';
 
 /** Cabecera Content-Disposition con respaldo ASCII y el nombre real en UTF-8 (RFC 6266 / 5987). */
@@ -11,6 +13,7 @@ export function dispositionDe(nombre: string): string {
   return `attachment; filename="${respaldo}"; filename*=UTF-8''${codificado}`;
 }
 
+@ApiTags('evidencias')
 @Controller('evidencias')
 export class EvidenciasController {
   private readonly registro = new Logger(EvidenciasController.name);
@@ -18,6 +21,12 @@ export class EvidenciasController {
   constructor(private readonly evidencias: EvidenciasService) {}
 
   // La descarga es siempre por la API y con sesión; nunca se sirve el directorio de archivos.
+  @ApiOperation({ summary: 'Descarga una evidencia', description: 'El hash SHA-256 se verifica antes de enviar el archivo.' })
+  @ParametroId('Id de la evidencia.')
+  @ApiOkResponse({ description: 'El archivo, como adjunto con su nombre original.', content: { 'application/pdf': { schema: BINARIO }, 'image/jpeg': { schema: BINARIO }, 'image/png': { schema: BINARIO } } })
+  @RespuestaDeError(400, 'El identificador de la evidencia no es válido.')
+  @RespuestaDeError(404, 'No encontramos esa evidencia.')
+  @RespuestaDeError(500, 'El archivo no coincide con su hash: la evidencia está dañada.')
   @Roles(...TODOS_LOS_ROLES)
   @Get(':id/descarga')
   async descargar(

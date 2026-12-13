@@ -1,0 +1,42 @@
+# Proyecto entregable
+
+Ubicación: `odd/tasks/entrega-final.md` · Espejo en Engram: `odd/entrega-final/tasks`
+Ramas: una por tarea, desde `main` · Entrega: un PR por tarea, con merge cuando la CI pasa (aprobado por el usuario el 13-12-2026)
+Pruebas: `npm test`, `npm run lint`, `npm run typecheck`; además, `npm run e2e`, `npm run test:respaldo` y `npm run test:rendimiento`
+
+## Specs
+
+**S1. OpenAPI (RNF-12).** Plan aprobado:
+- «agregar `@nestjs/swagger` en versión 11, compatible con NestJS 11 y fijada exacta según el ADR 0008. Con su plugin, la especificación se arma sola a partir de los DTO y los controladores que ya existen.»
+- «Se publica como archivo versionado, `docs/openapi.json`, generado con `npm run openapi`. Una prueba falla si el archivo queda desactualizado respecto del código.»
+- «**Sin Swagger UI en producción,** para no exponer el mapa de la API a internet.»
+- Supuesto: la API compila con `tsc` y no con `nest build`, así que el plugin de compilación de `@nestjs/swagger` puede no aplicarse. En ese caso los DTO se describen con decoradores explícitos. Lo que importa es el resultado: cada ruta y cada cuerpo de petición descritos.
+
+**S2. Rendimiento (RNF-01 y 02).** «`npm run test:rendimiento` levanta la pila en Compose con 1.000 registros y mide con Playwright la carga del panel y del listado (meta: menos de 2 segundos) y la respuesta a un filtro (meta: menos de 1 segundo). El resultado queda documentado. Si algo no cumple, te aviso antes de optimizar.»
+
+**S3. Rotación de logs.** «Rotación de logs en `infra/compose.yaml`: un tamaño máximo y unos pocos archivos por servicio, para que los logs no llenen el disco de la base.»
+
+**S4. Evidencia y documento de entrega.** «Correr una vez `npm run e2e` y `npm run test:respaldo` (RNF-13), que la CI no ejecuta.» Además, «Escribir `docs/entrega.md`» con:
+- cada RF y RNF, dónde está implementado, su prueba y su ADR;
+- cómo se instala y se despliega;
+- las limitaciones conocidas;
+- las decisiones que esperan al cliente.
+
+**Fuera de alcance (plan aprobado):** los PR de Dependabot, porque CLAUDE.md prohíbe cambiar versiones fijadas sin un pedido explícito; el despliegue en el servidor, que queda en manos del usuario; y las decisiones del cliente.
+
+## Tasks
+
+| ID | Specs | Ruta | Estado | Commit / PR |
+| --- | --- | --- | --- | --- |
+| T1 | S1 | delegada: respaldo de contexto | en curso, rama `feat/openapi` | — |
+| T2 | S2 | delegada: respaldo de contexto | pendiente | — |
+| T3 | S3 | en la sesión principal (pocas líneas), en un worktree | hecha | `f4d4c32`, PR #24 mergeado como `ef3d5f4` |
+| T4 | S4 | en la sesión principal | pendiente | — |
+
+## Log
+
+- **L1 (13-12-2026, usuario):** «Perfecto, estamos listos para hacer entrega del sistema ?» La revisión encontró que faltaba OpenAPI (RNF-12), que el rendimiento no estaba medido y que la producción seguía en la versión anterior.
+- **L2 (13-12-2026, usuario):** «quiero que quede de tal forma que sea un proyecto entregable».
+- **L3 (13-12-2026, usuario):** «apruebo el plan», incluida la dependencia nueva `@nestjs/swagger`.
+- **L4:** La instalación de `@nestjs/swagger@11.4.8` (publicada el 04-11-2026) falla con ESTRICTALLOWSCRIPTS. La cadena es `swagger-ui-dist`, luego `@scarf/scarf@1.4.0`, cuyo `postinstall` envía telemetría.
+- **L5 (13-12-2026, usuario):** elige «Negar el script (Recomendado)»: se agrega `"@scarf/scarf": false` a `allowScripts`, igual que `fsevents` y `@parcel/watcher`, y se registra en el ADR 0026.

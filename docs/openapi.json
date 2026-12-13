@@ -1,0 +1,2335 @@
+{
+  "components": {
+    "schemas": {
+      "AnularRegistroDto": {
+        "properties": {
+          "motivo": {
+            "description": "Motivo de la anulación; se recortan los espacios de los extremos.",
+            "maxLength": 2000,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "type": "object"
+      },
+      "CambiarClaveDto": {
+        "properties": {
+          "claveActual": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "claveNueva": {
+            "description": "Solo se exige el largo; los espacios cuentan. Debe ser distinta de la actual.",
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 15,
+            "type": "string"
+          }
+        },
+        "required": [
+          "claveActual",
+          "claveNueva"
+        ],
+        "type": "object"
+      },
+      "CerrarRegistroDto": {
+        "properties": {
+          "comentario": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "fechaAplicacion": {
+            "description": "AAAA-MM-DD; no puede ser futura.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fechaAplicacion"
+        ],
+        "type": "object"
+      },
+      "DatosMallaDto": {
+        "properties": {
+          "anio": {
+            "description": "Año de la malla, con cuatro dígitos; también se acepta como número.",
+            "example": "2026",
+            "pattern": "^\\d{4}$",
+            "type": "string"
+          },
+          "carreraId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vigenteDesde": {
+            "description": "AAAA-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "carreraId",
+          "anio",
+          "vigenteDesde"
+        ],
+        "type": "object"
+      },
+      "DatosReunionDto": {
+        "properties": {
+          "canalId": {
+            "description": "Canal (tipo de instancia) de la reunión.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "fecha": {
+            "description": "AAAA-MM-DD; no puede ser futura.",
+            "format": "date",
+            "type": "string"
+          },
+          "instancia": {
+            "description": "Nombre de la reunión.",
+            "maxLength": 200,
+            "minLength": 5,
+            "type": "string"
+          },
+          "participantes": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipanteDto"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "sectorId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sectorId",
+          "canalId",
+          "fecha",
+          "instancia",
+          "participantes"
+        ],
+        "type": "object"
+      },
+      "EditarRegistroDto": {
+        "properties": {
+          "incorporacion": {
+            "type": "boolean"
+          },
+          "resumenAjuste": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "retroalimentacion": {
+            "maxLength": 1000,
+            "minLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorValidacion": {
+        "description": "Un campo rechazado; los datos anidados usan rutas con puntos («participantes.0.nombre»).",
+        "properties": {
+          "campo": {
+            "example": "retroalimentacion",
+            "type": "string"
+          },
+          "mensaje": {
+            "example": "La retroalimentación necesita al menos 20 caracteres.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campo",
+          "mensaje"
+        ],
+        "type": "object"
+      },
+      "IngresarDto": {
+        "properties": {
+          "contrasena": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "correo": {
+            "description": "Correo institucional; se compara sin espacios y en minúsculas.",
+            "example": "carla.fuentes@instituto.example",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "correo",
+          "contrasena"
+        ],
+        "type": "object"
+      },
+      "NuevoAjusteDto": {
+        "properties": {
+          "asignaturaId": {
+            "description": "Asignatura o módulo de la carrera.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "carreraId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fechaAplicacion": {
+            "description": "AAAA-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "fechaSolicitud": {
+            "description": "AAAA-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "incorporacion": {
+            "description": "Si la modificación se incorpora o no.",
+            "type": "boolean"
+          },
+          "procedenciaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "resumenAjuste": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "retroalimentacion": {
+            "description": "Se recortan los espacios de los extremos antes de medir.",
+            "maxLength": 1000,
+            "minLength": 20,
+            "type": "string"
+          },
+          "tipoModificacionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "carreraId",
+          "asignaturaId",
+          "procedenciaId",
+          "tipoModificacionId",
+          "retroalimentacion",
+          "incorporacion",
+          "fechaSolicitud"
+        ],
+        "type": "object"
+      },
+      "ParticipanteDto": {
+        "properties": {
+          "cargo": {
+            "description": "Obligatorio para EMPLEADOR y COLEGIO_PROFESIONAL.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "organizacion": {
+            "description": "Obligatoria para EMPLEADOR y COLEGIO_PROFESIONAL.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "profesion": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "tipoVinculo": {
+            "enum": [
+              "ACADEMICO",
+              "EMPLEADOR",
+              "EGRESADO",
+              "COLEGIO_PROFESIONAL",
+              "OTRO"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "tipoVinculo"
+        ],
+        "type": "object"
+      },
+      "RespuestaCambioClavePendiente": {
+        "description": "La cuenta tiene una contraseña temporal: solo puede consultar su perfil y cambiarla (ADR 0025).",
+        "properties": {
+          "codigo": {
+            "description": "Distingue este 403 del de falta de permisos.",
+            "enum": [
+              "CAMBIO_DE_CLAVE_PENDIENTE"
+            ],
+            "type": "string"
+          },
+          "idPeticion": {
+            "description": "Id de la petición (también en la cabecera X-Request-Id) para ubicarla en los registros del servidor.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "enum": [
+              "Debes cambiar tu contraseña temporal antes de continuar."
+            ],
+            "type": "string"
+          },
+          "statusCode": {
+            "enum": [
+              403
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "codigo"
+        ],
+        "type": "object"
+      },
+      "RespuestaCredencialesIncorrectas": {
+        "description": "Idéntica exista o no el correo.",
+        "properties": {
+          "idPeticion": {
+            "description": "Id de la petición (también en la cabecera X-Request-Id) para ubicarla en los registros del servidor.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "intentosRestantes": {
+            "description": "Intentos que quedan antes de que la cuenta se bloquee 15 minutos.",
+            "example": 4,
+            "type": "number"
+          },
+          "message": {
+            "example": "Correo o contraseña incorrectos",
+            "type": "string"
+          },
+          "statusCode": {
+            "enum": [
+              401
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "intentosRestantes"
+        ],
+        "type": "object"
+      },
+      "RespuestaCuentaBloqueada": {
+        "description": "Cuenta bloqueada tras cinco intentos fallidos (ADR 0010). La cabecera Retry-After trae los segundos que faltan.",
+        "properties": {
+          "bloqueadoHasta": {
+            "description": "Momento (ISO 8601, UTC) desde el que se puede volver a intentar.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "idPeticion": {
+            "description": "Id de la petición (también en la cabecera X-Request-Id) para ubicarla en los registros del servidor.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "example": "Cuenta bloqueada por intentos fallidos",
+            "type": "string"
+          },
+          "statusCode": {
+            "enum": [
+              429
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "bloqueadoHasta"
+        ],
+        "type": "object"
+      },
+      "RespuestaError": {
+        "description": "Cuerpo de cualquier error de la API.",
+        "properties": {
+          "idPeticion": {
+            "description": "Id de la petición (también en la cabecera X-Request-Id) para ubicarla en los registros del servidor.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "Mensaje en español, listo para mostrar.",
+            "example": "No encontramos ese registro",
+            "type": "string"
+          },
+          "statusCode": {
+            "description": "Código HTTP de la respuesta.",
+            "example": 404,
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "type": "object"
+      },
+      "RespuestaErrorValidacion": {
+        "description": "Datos inválidos: un mensaje por campo, que el formulario muestra junto al campo.",
+        "properties": {
+          "errores": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorValidacion"
+            },
+            "type": "array"
+          },
+          "idPeticion": {
+            "description": "Id de la petición (también en la cabecera X-Request-Id) para ubicarla en los registros del servidor.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "example": "La solicitud tiene datos inválidos",
+            "type": "string"
+          },
+          "statusCode": {
+            "enum": [
+              400
+            ],
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message",
+          "errores"
+        ],
+        "type": "object"
+      },
+      "VinculosReunionDto": {
+        "properties": {
+          "registroIds": {
+            "description": "Ids de los ajustes (registros) que quedan vinculados; una lista vacía los desvincula todos.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "registroIds"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "cookieAcceso": {
+        "description": "JWT de acceso de 15 minutos, emitido por POST /acceso/ingresar y renovado por POST /acceso/renovar.",
+        "in": "cookie",
+        "name": "__Host-ipss_acceso",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "API interna del IPSS para registrar las reuniones de retroalimentación curricular y los ajustes de cada carrera. Las rutas con sesión se autentican con la cookie httpOnly del JWT de acceso; el ingreso, la renovación, la salida y la salud son públicos. Los errores traen `statusCode`, `message` en español e `idPeticion`.",
+    "title": "API de la plataforma de validación del perfil de egreso",
+    "version": "0.0.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/acceso/cambiar-clave": {
+      "post": {
+        "description": "Exige la contraseña actual. Quita la marca de contraseña temporal y cierra las demás sesiones de la cuenta (ADR 0025).",
+        "operationId": "AccesoController_cambiarClave",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarClaveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Contraseña cambiada."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaCuentaBloqueada"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta quedó bloqueada 15 minutos tras cinco intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Cambia la contraseña",
+        "tags": [
+          "acceso"
+        ]
+      }
+    },
+    "/acceso/ingresar": {
+      "post": {
+        "description": "Deja la cookie de acceso (JWT de 15 minutos) y la de renovación, ambas httpOnly, Secure y SameSite=Strict.",
+        "operationId": "AccesoController_ingresar",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngresarDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil del usuario (`UsuarioActual` de @ipss/shared)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCredencialesIncorrectas"
+                }
+              }
+            },
+            "description": "Correo o contraseña incorrectos; la respuesta es idéntica exista o no el correo."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaCuentaBloqueada"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta quedó bloqueada 15 minutos tras cinco intentos fallidos (`bloqueadoHasta` y cabecera Retry-After), o bien: Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+          }
+        },
+        "security": [],
+        "summary": "Inicia sesión",
+        "tags": [
+          "acceso"
+        ]
+      }
+    },
+    "/acceso/renovar": {
+      "post": {
+        "description": "Se autentica con la cookie de renovación __Secure-ipss_renovacion (el navegador solo la envía a /api/acceso), no con el JWT, y rota las dos cookies (ADR 0009).",
+        "operationId": "AccesoController_renovar",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Cookies renovadas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "La cookie de renovación falta, venció o fue revocada."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+          }
+        },
+        "security": [],
+        "summary": "Renueva la sesión",
+        "tags": [
+          "acceso"
+        ]
+      }
+    },
+    "/acceso/salir": {
+      "post": {
+        "description": "Revoca la sesión de la cookie __Secure-ipss_renovacion, si viene, y borra las dos cookies. Funciona aunque el JWT haya vencido.",
+        "operationId": "AccesoController_salir",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Sesión cerrada."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Demasiados intentos desde esta conexión en 15 minutos (límite por IP, distinto del bloqueo de la cuenta)."
+          }
+        },
+        "security": [],
+        "summary": "Cierra la sesión",
+        "tags": [
+          "acceso"
+        ]
+      }
+    },
+    "/acceso/yo": {
+      "get": {
+        "description": "Incluye `debeCambiarClave`: una cuenta con contraseña temporal también puede consultarlo.",
+        "operationId": "AccesoController_yo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Perfil del usuario (`UsuarioActual` de @ipss/shared)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Perfil del usuario con sesión",
+        "tags": [
+          "acceso"
+        ]
+      }
+    },
+    "/ajustes": {
+      "post": {
+        "description": "Crea un registro con su folio R-AAAA-NNN.",
+        "operationId": "AjustesController_crear",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoAjusteDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Ajuste creado (`RespuestaAjusteCreado` de @ipss/shared)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Registra un ajuste",
+        "tags": [
+          "ajustes"
+        ]
+      }
+    },
+    "/catalogos": {
+      "get": {
+        "operationId": "CatalogosController_listar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`RespuestaCatalogos` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Catálogos de los formularios y los filtros",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/catalogos/carreras/{id}/objetos": {
+      "get": {
+        "operationId": "CatalogosController_objetos",
+        "parameters": [
+          {
+            "description": "Id de la carrera.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaObjetosCarrera` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El identificador de la carrera no es válido."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa carrera."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Asignaturas y módulos de una carrera",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/evidencias/{id}/descarga": {
+      "get": {
+        "description": "El hash SHA-256 se verifica antes de enviar el archivo.",
+        "operationId": "EvidenciasController_descargar",
+        "parameters": [
+          {
+            "description": "Id de la evidencia.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "El archivo, como adjunto con su nombre original."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El identificador de la evidencia no es válido."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa evidencia."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El archivo no coincide con su hash: la evidencia está dañada."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Descarga una evidencia",
+        "tags": [
+          "evidencias"
+        ]
+      }
+    },
+    "/mallas": {
+      "get": {
+        "operationId": "MallasController_listar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "carreraId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaMallas` de @ipss/shared; la vigente es la de año más reciente."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa carrera."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Versiones de malla de una carrera",
+        "tags": [
+          "mallas"
+        ]
+      },
+      "post": {
+        "operationId": "MallasController_subir",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "datos": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "archivo": {
+                    "description": "La malla en PDF.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "datos": {
+                    "$ref": "#/components/schemas/DatosMallaDto"
+                  }
+                },
+                "required": [
+                  "datos",
+                  "archivo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Versión de malla con su PDF. El campo `datos` es un texto JSON con la forma de DatosMallaDto. Cada archivo pesa como máximo 20 MB y el envío completo, 100 MB.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Versión creada (`VersionMallaListada` de @ipss/shared)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Datos o archivos inválidos: un mensaje por campo en `errores` (incluidos `datos` y cada archivo), o un límite de la subida, como un campo o un archivo de más (solo `message`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa carrera (también con un `carreraId` ausente o mal formado)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Un archivo supera los 20 MB o el envío completo, los 100 MB."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Sube una versión de malla",
+        "tags": [
+          "mallas"
+        ]
+      }
+    },
+    "/registros": {
+      "get": {
+        "description": "Paginado y con filtros.",
+        "operationId": "RegistrosController_listar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sectorId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carreraId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asignaturaId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "procedenciaId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipoModificacionId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "VENCIDO es un registro abierto con la fecha comprometida ya pasada.",
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ABIERTO",
+                "VENCIDO",
+                "CERRADO",
+                "ANULADO"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Texto a buscar.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaListadoRegistros` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Listado de registros",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/registros/anios": {
+      "get": {
+        "operationId": "RegistrosController_anios",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`RespuestaAnios` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Años con registros",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/registros/exportar": {
+      "get": {
+        "description": "Mismos filtros y orden que el listado, sin paginar.",
+        "operationId": "RegistrosController_exportar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sectorId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carreraId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asignaturaId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "procedenciaId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipoModificacionId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "VENCIDO es un registro abierto con la fecha comprometida ya pasada.",
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ABIERTO",
+                "VENCIDO",
+                "CERRADO",
+                "ANULADO"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Texto a buscar.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Planilla .xlsx como adjunto."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Filtros inválidos (un mensaje por campo en `errores`), o el resultado supera el máximo de filas por archivo (solo `message`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Exporta los registros a Excel",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/registros/{id}": {
+      "get": {
+        "operationId": "RegistrosController_detalle",
+        "parameters": [
+          {
+            "description": "Id del registro.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`DetalleRegistro` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos ese registro (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Detalle de un registro",
+        "tags": [
+          "registros"
+        ]
+      },
+      "patch": {
+        "operationId": "RegistrosController_editar",
+        "parameters": [
+          {
+            "description": "Id del registro.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditarRegistroDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`RespuestaEdicion` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos ese registro (también con un id mal formado)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El registro está cerrado o anulado."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Edita un registro abierto",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/registros/{id}/anulacion": {
+      "post": {
+        "description": "Nada se borra: el registro queda anulado con su motivo.",
+        "operationId": "RegistrosController_anular",
+        "parameters": [
+          {
+            "description": "Id del registro.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnularRegistroDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`RespuestaCambioEstado` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos ese registro (también con un id mal formado)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El registro ya está cerrado o anulado."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Anula un registro",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/registros/{id}/cierre": {
+      "post": {
+        "description": "Con la fecha en que el ajuste se aplicó y su evidencia (ADR 0016).",
+        "operationId": "RegistrosController_cerrar",
+        "parameters": [
+          {
+            "description": "Id del registro.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "datos": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "datos": {
+                    "$ref": "#/components/schemas/CerrarRegistroDto"
+                  },
+                  "evidencia": {
+                    "description": "Evidencia del cierre: PDF, JPG o PNG.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "datos",
+                  "evidencia"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Cierre con su evidencia. El campo `datos` es un texto JSON con la forma de CerrarRegistroDto. Cada archivo pesa como máximo 20 MB y el envío completo, 100 MB.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`RespuestaCambioEstado` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Datos o archivos inválidos: un mensaje por campo en `errores` (incluidos `datos` y cada archivo), o un límite de la subida, como un campo o un archivo de más (solo `message`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos ese registro (también con un id mal formado)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "El registro ya está cerrado o anulado."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Un archivo supera los 20 MB o el envío completo, los 100 MB."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Cierra un registro",
+        "tags": [
+          "registros"
+        ]
+      }
+    },
+    "/reportes/panel": {
+      "get": {
+        "description": "Cifras de ajustes según los filtros.",
+        "operationId": "ReportesController_panel",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "anio",
+            "required": false,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sectorId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carreraId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "procedenciaId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaPanel` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Indicadores del panel",
+        "tags": [
+          "reportes"
+        ]
+      }
+    },
+    "/reuniones": {
+      "get": {
+        "description": "Paginado.",
+        "operationId": "ReunionesController_listar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaListadoReuniones` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Listado de reuniones",
+        "tags": [
+          "reuniones"
+        ]
+      },
+      "post": {
+        "description": "Con sus participantes, su acta y sus fotos.",
+        "operationId": "ReunionesController_crear",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "datos": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "acta": {
+                    "description": "Acta de la reunión en PDF.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "datos": {
+                    "$ref": "#/components/schemas/DatosReunionDto"
+                  },
+                  "fotos": {
+                    "description": "Fotos de la reunión: JPG o PNG.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "datos",
+                  "acta"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Reunión con su acta y sus fotos. El campo `datos` es un texto JSON con la forma de DatosReunionDto. Cada archivo pesa como máximo 20 MB y el envío completo, 100 MB.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "`RespuestaReunionCreada` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Datos o archivos inválidos: un mensaje por campo en `errores` (incluidos `datos` y cada archivo), o un límite de la subida, como un campo o un archivo de más (solo `message`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "El sector está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Un archivo supera los 20 MB o el envío completo, los 100 MB."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Registra una reunión",
+        "tags": [
+          "reuniones"
+        ]
+      }
+    },
+    "/reuniones/{id}": {
+      "get": {
+        "operationId": "ReunionesController_detalle",
+        "parameters": [
+          {
+            "description": "Id de la reunión.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`DetalleReunion` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                }
+              }
+            },
+            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa reunión (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Detalle de una reunión",
+        "tags": [
+          "reuniones"
+        ]
+      }
+    },
+    "/reuniones/{id}/vinculos": {
+      "patch": {
+        "description": "Recibe el conjunto completo: agrega y quita en una sola operación, y repetirla no cambia nada.",
+        "operationId": "ReunionesController_reemplazarVinculos",
+        "parameters": [
+          {
+            "description": "Id de la reunión.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VinculosReunionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`DetalleReunion` de @ipss/shared, ya actualizado."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La reunión o alguno de los ajustes está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa reunión (también con un id mal formado)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "La reunión no tiene sector, o se quiere desvincular un ajuste cerrado o anulado."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Reemplaza los ajustes vinculados a una reunión",
+        "tags": [
+          "reuniones"
+        ]
+      }
+    },
+    "/salud": {
+      "get": {
+        "operationId": "SaludController_consultar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "La API y la base responden (`RespuestaSalud` de @ipss/shared)."
+          },
+          "503": {
+            "description": "La base no responde; el cuerpo trae `estado: error`."
+          }
+        },
+        "security": [],
+        "summary": "Estado de la API y de la base",
+        "tags": [
+          "salud"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Prefijo de todas las rutas de la API.",
+      "url": "/api"
+    }
+  ],
+  "tags": []
+}
