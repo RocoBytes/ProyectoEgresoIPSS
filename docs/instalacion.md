@@ -51,6 +51,7 @@ Variables adicionales, obligatorias en este modo:
 | --- | --- |
 | `RED_TRAEFIK` | Nombre de la red Docker de Traefik, por ejemplo `docuseal_docuseal-net`. |
 | `SUBRED_TRAEFIK` | Subred de esa red. Se obtiene con `docker network inspect <red> --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`. |
+| `SECRETO_PROXY` | Valor aleatorio que Traefik agrega a cada petición; sin él, Caddy no acepta la IP que dice un contenedor vecino (ADR 0024). Se genera con `openssl rand -hex 32`; solo hexadecimal, porque comillas o llaves impiden que Caddy arranque. Al cambiarlo, `docker compose up -d` actualiza Caddy y la etiqueta de Traefik juntos. |
 
 - Agregar `COMPOSE_FILE=compose.yaml:compose.traefik.yaml` al archivo de variables: así todos los `docker compose` de esta guía usan los dos archivos.
 - Si las imágenes no están publicadas en GHCR, construirlas en el servidor: `docker compose build`. Después, `docker compose up -d --wait`.
