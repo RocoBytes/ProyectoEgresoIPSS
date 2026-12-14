@@ -242,6 +242,7 @@ try {
   // El manifiesto debe traer el conteo de cada tabla principal, igual al de la base en el momento del respaldo.
   // Entre `antes` y el respaldo nadie escribe en estas tablas (el ingreso solo toca refresh_token).
   const manifiesto = compose(['exec', '-T', 'respaldo', 'cat', `${directorio}/manifiesto.txt`]).stdout;
+  // Las mismas tablas que cuenta infra/respaldo/respaldar.sh para el manifiesto: si una cambia de nombre, cambian las dos.
   for (const tabla of ['usuario', 'reunion', 'evidencia', 'registro', 'historial_estado', 'historial_cambio', 'version_malla']) {
     const esperado = antes.tablas.find((fila) => fila.startsWith(`${tabla}|`))?.split('|')[1];
     if (esperado === undefined) throw new Error(`La tabla ${tabla} no existe en la base`);

@@ -1,6 +1,6 @@
 # Documento de entrega
 
-Plataforma de validación del perfil de egreso del IPSS. Estado al 13-12-2026, sobre `main` en `af2404b`. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
+Plataforma de validación del perfil de egreso del IPSS. Estado al 13-12-2026: `main` en `af2404b` más las correcciones de esta entrega (los scripts de prueba de proxy y respaldo, y el manifiesto de `respaldar.sh`), que llegan a `main` con el mismo PR que este documento. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
 
 ## Resumen
 
@@ -109,7 +109,7 @@ Corridas locales del 13-12-2026 (hora de Santiago), en un Apple M5 Max con Docke
 | CI de `main` (`af2404b`, ejecución `49180537328`) | verde | `verificar`, `imagenes` y `e2e` correctos; `publicar` se omite sin etiqueta. `verificar` incluye `npm audit --omit=dev --audit-level=high`, `npm audit signatures`, lint, tipos y `npm test`. |
 | `npm test` (21:00) | pasa, código 0 | Reglas de base: 37 correctas y 0 fallas. Migraciones: 9 y 5 comprobaciones correctas. Jest (API): 37 suites y 384 pruebas. Vitest (web): 25 archivos y 229 pruebas. |
 | `npm run e2e` (20:45) | pasa, código 0 | 4 de 4 flujos en Chromium. Al bajar la pila quedaron 0 contenedores y 0 volúmenes. Duró 34 s. |
-| `npm run test:respaldo` (20:56) | pasa, código 0 | El planificador real hizo el respaldo `2026-12-13_2058`, y su manifiesto trae el conteo de las 7 tablas principales, igual al de la base. Tras destruir la base y las evidencias se restauró: sumas `OK`, 19 tablas con conteo y md5 idénticos, 1 refresh token revocado, 33 descargas idénticas byte a byte, ingreso y panel con las mismas cifras. `ipss_api` pudo insertar un registro, con correlativo e historial. También salieron bien los casos de respaldo dañado, restauración fallida a medias, volcado cortado, retención, salud y reintento. Al bajar quedaron 0 volúmenes. Duró 3 min 11 s. |
+| `npm run test:respaldo` (20:58) | pasa, código 0 | El planificador real hizo el respaldo `2026-12-13_2058`, y su manifiesto trae el conteo de las 7 tablas principales, igual al de la base. Tras destruir la base y las evidencias se restauró: sumas `OK`, 19 tablas con conteo y md5 idénticos, 1 refresh token revocado, 33 descargas idénticas byte a byte, ingreso y panel con las mismas cifras. `ipss_api` pudo insertar un registro, con correlativo e historial. También salieron bien los casos de respaldo dañado, restauración fallida a medias, volcado cortado, retención, salud y reintento. Al bajar quedaron 0 volúmenes. Duró 3 min 11 s. |
 | `npm run test:proxy` (20:54) | pasa, código 0 | 15 de 15 comprobaciones: modo Traefik con y sin `SECRETO_PROXY`, modo autónomo con un proxy de confianza y modo autónomo directo. |
 | `npm run lint` | código 0 | Todos los workspaces. |
 | `npm run test:rendimiento` | pasa (corrida del 13-12-2026) | Medianas: panel 105 ms, listado 92 ms y filtro por sector 23 ms. Las metas son 2.000, 2.000 y 1.000 ms. Fuente: [`rendimiento.md`](rendimiento.md). |
