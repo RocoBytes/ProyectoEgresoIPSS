@@ -1,6 +1,6 @@
 # Plataforma de validación del perfil de egreso
 
-Aplicación web interna del IPSS para registrar sesiones de retroalimentación curricular y los ajustes que resultan en cada carrera, con trazabilidad y un panel de indicadores.
+Aplicación web interna del IPSS orientada a centralizar el registro de sesiones de retroalimentación curricular y los ajustes acordados para cada carrera. Permite mantener la trazabilidad de los registros y consultar indicadores relacionados con las modificaciones curriculares.
 
 **Stack:** monorepo npm; API NestJS 11 + Prisma 7 + PostgreSQL 16; web React 19 + Vite + Tailwind; Docker Compose con Caddy.
 
