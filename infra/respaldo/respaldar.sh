@@ -60,6 +60,18 @@ log "Evidencias empaquetadas ($(du -k "$temporal/evidencias.tar" | cut -f1) KiB)
 
 (cd "$temporal" && sha256sum bd.dump evidencias.tar > SHA256SUMS) || fallar "no se pudo calcular SHA256SUMS"
 
+# Los conteos se piden antes de escribir el manifiesto y fuera de una tubería. Dentro del bloque de abajo, `set -e`
+# no actúa (el bloque va seguido de `||`) y una tubería devuelve el código de su último comando: un psql que falla,
+# por ejemplo por una tabla renombrada, dejaba el manifiesto sin conteos y el respaldo seguía como si nada.
+filas=$(psql --no-psqlrc -At -F ' ' -v ON_ERROR_STOP=1 -c "
+  select 'usuario', count(*) from usuario union all
+  select 'reunion', count(*) from reunion union all
+  select 'evidencia', count(*) from evidencia union all
+  select 'registro', count(*) from registro union all
+  select 'historial_estado', count(*) from historial_estado union all
+  select 'historial_cambio', count(*) from historial_cambio union all
+  select 'version_malla', count(*) from version_malla") || fallar "no se pudieron contar las filas para el manifiesto"
+
 {
   echo "Respaldo: $nombre"
   echo "Generado: $(date '+%Y-%m-%dT%H:%M:%S%z')"
@@ -67,14 +79,7 @@ log "Evidencias empaquetadas ($(du -k "$temporal/evidencias.tar" | cut -f1) KiB)
   echo "Servidor: $(psql --no-psqlrc -At -c 'show server_version')"
   echo "Archivos de evidencias: $(tar -tf "$temporal/evidencias.tar" | grep -vc '/$')"
   echo "Filas por tabla:"
-  psql --no-psqlrc -At -F ' ' -c "
-    select 'usuario', count(*) from usuario union all
-    select 'sesion', count(*) from sesion union all
-    select 'evidencia', count(*) from evidencia union all
-    select 'registro', count(*) from registro union all
-    select 'historial_estado', count(*) from historial_estado union all
-    select 'historial_cambio', count(*) from historial_cambio union all
-    select 'version_malla', count(*) from version_malla" | sed 's/^/  /'
+  printf '%s\n' "$filas" | sed 's/^/  /'
 } > "$temporal/manifiesto.txt" || fallar "no se pudo escribir el manifiesto"
 
 mv "$temporal" "$final"

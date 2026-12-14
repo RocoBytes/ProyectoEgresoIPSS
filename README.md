@@ -17,8 +17,8 @@ Usuarios de ejemplo (clave `Demo-2026`): `carla.fuentes@instituto.example`, `mat
 
 ## Pruebas
 
-- `npm test`: las 26 reglas de base, Jest (API) y Vitest (web).
-- `npm run e2e`: tres flujos con Playwright contra la pila completa en Compose.
+- `npm test`: las pruebas de reglas de base y de migraciones, Jest (API) y Vitest (web).
+- `npm run e2e`: cuatro flujos con Playwright contra la pila completa en Compose.
 - `npm run test:respaldo`: respalda, destruye, restaura y compara.
 - `npm run test:rendimiento`: con 1.000 registros, mide con Chromium la carga del panel y del listado y la respuesta a un filtro (RNF-01 y 02; resultados en [`docs/rendimiento.md`](docs/rendimiento.md)).
 - `npm run test:proxy`: comprueba qué IP del usuario le llega a la API detrás de Traefik y en modo autónomo.
@@ -29,6 +29,7 @@ El contrato de la API está en [`docs/openapi.json`](docs/openapi.json) (OpenAPI
 
 ## Más información
 
+- [Documento de entrega](docs/entrega.md): trazabilidad de requerimientos, verificación, limitaciones y pendientes
 - [Instalación en el servidor](docs/instalacion.md)
 - [Contexto del proyecto](docs/contexto-proyecto.md)
 - [Decisiones de arquitectura](docs/adr/)
