@@ -33,12 +33,12 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
   - Carga además 10 mallas, 11 sesiones y 19 registros, con archivos de relleno en `apps/api/.datos/evidencias`. Los folios salen R-2026-NNN porque el trigger usa el año actual.
   - Es idempotente y se niega a correr con `NODE_ENV=production`.
 - `npm run lint`, `npm run typecheck`, `npm run build`: cubren todos los workspaces y generan antes el cliente de Prisma.
-- `npm test`: recrea la base de pruebas, corre las 26 reglas y después Jest (API) y Vitest (web).
-- `npm run test:bd`: solo las 26 pruebas de reglas de base, con el rol `ipss_api`. Corren sobre `bd-pruebas` (127.0.0.1:55433, en memoria), que se recrea en cada corrida.
+- `npm test`: recrea la base de pruebas, corre las 37 pruebas de reglas y las de migraciones, y después Jest (API) y Vitest (web).
+- `npm run test:bd`: solo las 37 pruebas de reglas de base y las de migraciones, con el rol `ipss_api`. Corren sobre `bd-pruebas` (127.0.0.1:55433, en memoria), que se recrea en cada corrida.
 - `npm run catalogos -- <planilla.xlsx | -> [--prueba]`: carga los catálogos desde una planilla en una sola transacción (ADR 0018). `-- --plantilla <salida.xlsx | ->` genera una de ejemplo.
 - `npm run usuarios -- <crear|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018).
 - `npm run openapi`: compila la API y escribe `docs/openapi.json`. Correrlo después de cambiar una ruta o un DTO; `test/openapi.e2e-spec.ts` falla si el archivo quedó desactualizado (ADR 0026).
-- `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los tres flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
+- `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los cuatro flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
 - `npm run test:rendimiento`: en un proyecto Compose propio (`ipss-prueba-rendimiento`) carga 1.000 registros y mide con Chromium el panel, el listado y un filtro contra las metas de RNF-01 y 02; sale con 1 si una corrida no cumple (`docs/rendimiento.md`).
 - `npm run test:proxy`: con el Caddyfile real en contenedores propios, comprueba qué X-Forwarded-* llegan a la API detrás de Traefik y en modo autónomo (ADR 0024).
@@ -52,7 +52,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 
 ## Arquitectura de la API
 
-- Monolito modular con siete módulos: `acceso`, `catalogos`, `sesiones`, `registros`, `evidencias`, `mallas`, `reportes`.
+- Monolito modular con ocho módulos de dominio: `acceso`, `catalogos`, `ajustes`, `reuniones`, `registros`, `evidencias`, `mallas`, `reportes`. Además están `salud` y los de apoyo `comun` y `prisma`.
 - Tres capas por módulo: controlador (HTTP, DTO, guard), servicio (caso de uso y transacción), Prisma (datos). Sin repositorio genérico por tabla.
 - Interfaces solo donde hay dos implementaciones o una prueba que la pide: almacenamiento de evidencias (disco local hoy, S3 compatible después) y reloj inyectable.
 - Entrada: DTO con class-validator. `ValidationPipe` global con `whitelist`, `forbidNonWhitelisted` y `transform`.
@@ -67,7 +67,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 
 - Las invariantes viven en la base: CHECK de cierre (fecha efectiva y evidencia) y de anulación (motivo); trigger que asigna el correlativo R-AAAA-NNN desde `contador_correlativo` con bloqueo de fila; trigger que rechaza cambios sobre registros cerrados o anulados; trigger que escribe `historial_estado` e `historial_cambio`.
 - Dos roles: `ipss_migrador`, dueño del esquema y usado solo por las migraciones, e `ipss_api`, sin DELETE ni TRUNCATE y con solo lectura sobre los historiales y el contador. La API nunca se conecta como migrador.
-- El SQL de reglas va escrito a mano dentro de la migración de Prisma. No se regenera ni se simplifica. Todo cambio a esas reglas exige que pasen las 26 pruebas.
+- El SQL de reglas va escrito a mano dentro de la migración de Prisma. No se regenera ni se simplifica. Todo cambio a esas reglas exige que pasen las 37 pruebas de reglas de base.
 - Nada se borra: un registro se anula y un usuario se desactiva.
 - Tablas y columnas en español, `snake_case`, en singular (`registro`, `fecha_comprometida`). Identificadores UUID.
 
@@ -99,8 +99,9 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 ## Pruebas y definición de terminado
 
 - Un cambio está terminado cuando tiene su prueba, pasan lint, tipos y pruebas, corre en Compose y coincide con el prototipo.
-- API: Jest contra PostgreSQL real en Docker, sin simular la base. Web: Vitest con Testing Library. Punta a punta: tres flujos con Playwright.
-- Las 26 pruebas de reglas de base corren en cada push.
+- API: Jest contra PostgreSQL real en Docker, sin simular la base. Web: Vitest con Testing Library. Punta a punta: cuatro flujos con Playwright.
+- Las 37 pruebas de reglas de base corren en cada push, y `npm run e2e` también corre en la CI.
+- La CI no corre `npm run test:respaldo`, `npm run test:proxy` ni `npm run test:rendimiento`: se corren a mano antes de cada entrega.
 
 ## Forma de trabajo
 
