@@ -2,6 +2,8 @@
 
 Guía para TI. Se instala con Docker Compose; no hace falta Node ni compilar nada en el servidor.
 
+Para instalar en Azure, con encendido de lunes a viernes y respaldos copiados a Blob Storage, ver [`instalacion-azure.md`](instalacion-azure.md).
+
 ## Requisitos
 
 - Linux con **Docker Engine y Compose v2** (`docker compose version`).
@@ -95,7 +97,7 @@ Roles: `DIRECTOR_SECTORIAL` (con `--sector`, repetible), `DIRECTOR_CARRERA` (con
 
 - **Qué y dónde:** cada día a la hora de `HORA_RESPALDO` el servicio `respaldo` guarda en el volumen `respaldos` una carpeta `AAAA-MM-DD_HHMM` con la base (`bd.dump`), las evidencias (`evidencias.tar`) y sus sumas (`SHA256SUMS`). Se conservan `DIAS_RETENCION` días. Ver los respaldos: `docker compose exec respaldo ls /respaldos`.
 - **Salud:** el servicio queda *unhealthy* si el último respaldo falló, si el más reciente tiene más de 26 horas o si el planificador no da señales. Nada envía avisos: revisar `docker compose ps` a diario o conectarlo a su monitoreo.
-- **Copiar fuera del servidor:** los respaldos viven en el mismo equipo que los datos y no protegen contra su pérdida. TI debe copiar el volumen `respaldos` a otro lugar con su propio mecanismo. Los volcados **no van cifrados** y contienen hashes de contraseñas: protegerlos con permisos o cifrado de disco.
+- **Copiar fuera del servidor:** los respaldos viven en el mismo equipo que los datos y no protegen contra su pérdida. TI debe copiar el volumen `respaldos` a otro lugar con su propio mecanismo. En Azure, la sección 8 de [`instalacion-azure.md`](instalacion-azure.md#8-respaldos-fuera-del-servidor) lo hace con una cuenta de almacenamiento. Los volcados **no van cifrados** y contienen hashes de contraseñas: protegerlos con permisos o cifrado de disco.
 - **Restaurar:**
   1. Elegir la carpeta (comando de arriba).
   2. `docker compose stop api`.

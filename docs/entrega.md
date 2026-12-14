@@ -36,7 +36,7 @@ Para `npm run e2e` y `npm run test:rendimiento` hay que instalar Chromium una ve
 
 ## Instalación y despliegue
 
-La guía completa para TI está en [`instalacion.md`](instalacion.md). En el servidor solo se necesitan Docker Engine y Compose v2; no hace falta Node.
+La guía completa para TI está en [`instalacion.md`](instalacion.md). En el servidor solo se necesitan Docker Engine y Compose v2; no hace falta Node. Para Azure hay un manual aparte, [`instalacion-azure.md`](instalacion-azure.md): VM en Chile Central, encendida de lunes a viernes de 08:00 a 20:00, con respaldos copiados a Blob Storage. Ese manual no se ejecutó de punta a punta en Azure, y recomienda una prueba en seco antes de producción.
 
 | Paso | Qué hacer | Referencia |
 | --- | --- | --- |
@@ -188,7 +188,7 @@ Vienen de `contexto-proyecto.md`, «Decisiones abiertas». Mientras no se resuel
 | Pendiente | Responsable | Referencia |
 | --- | --- | --- |
 | Que cada cuenta de producción elija su contraseña en el primer ingreso (lo exige `v1.2.1`, instalada el 13-12-2026) | Equipo | ADR 0025 |
-| Copiar el volumen `respaldos` fuera del servidor y protegerlo | TI | ADR 0019 |
+| Copiar el volumen `respaldos` fuera del servidor y protegerlo. Si se instala en Azure, el procedimiento está en `instalacion-azure.md`, sección 8; queda pendiente aplicarlo | TI | ADR 0019; `instalacion-azure.md` |
 | Borrar `~/ipss/claves-iniciales.txt` del servidor una vez entregadas las claves | Equipo | `odd/tasks/despliegue-produccion.md` |
 | PR de Dependabot abiertos: #13, #14, #15, #20 y #26 | Equipo, después de la entrega | `CLAUDE.md` prohíbe cambiar versiones fijadas sin un pedido explícito |
 | Comunicar por un canal privado las observaciones sobre el servidor compartido | Equipo | `odd/tasks/despliegue-produccion.md`, «Pendientes» |
