@@ -23,7 +23,21 @@ const SECRETO = randomBytes(32).toString('hex');
 
 // La misma imagen del proxy de producción: se lee de infra/compose.yaml para que no quede atrás cuando se actualice.
 // También hace de upstream falso y de cliente, porque trae wget.
-const imagen = /\n {2}proxy:\n {4}image: (\S+)/.exec(readFileSync(join(raiz, 'infra/compose.yaml'), 'utf8'))?.[1];
+// Se busca `image:` dentro del bloque del servicio `proxy`, en cualquier posición: otras claves pueden ir antes
+// (`logging: *registros` ya va primero). El bloque termina en la primera línea con sangría de dos espacios o menos.
+function imagenDelProxy(compose) {
+  const lineas = compose.split(/\r?\n/);
+  const inicio = lineas.findIndex((linea) => /^ {2}proxy:\s*$/.test(linea));
+  if (inicio === -1) return undefined;
+  for (const linea of lineas.slice(inicio + 1)) {
+    if (linea.trim() === '' || linea.trimStart().startsWith('#')) continue;
+    if (!/^ {3}/.test(linea)) return undefined;
+    const clave = /^ {4}image:\s*(\S+)/.exec(linea);
+    if (clave !== null) return clave[1];
+  }
+  return undefined;
+}
+const imagen = imagenDelProxy(readFileSync(join(raiz, 'infra/compose.yaml'), 'utf8'));
 if (imagen === undefined) throw new Error('No encontré la imagen del servicio proxy en infra/compose.yaml');
 
 const temporal = mkdtempSync(join(tmpdir(), `${PREFIJO}-`));

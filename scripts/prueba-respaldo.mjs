@@ -239,6 +239,17 @@ try {
   const nombre = directorio.split('/').pop();
   console.log(compose(['exec', '-T', 'respaldo', 'sh', '-c', `ls -l ${directorio} && cat ${directorio}/manifiesto.txt`]).stdout);
 
+  // El manifiesto debe traer el conteo de cada tabla principal, igual al de la base en el momento del respaldo.
+  // Entre `antes` y el respaldo nadie escribe en estas tablas (el ingreso solo toca refresh_token).
+  const manifiesto = compose(['exec', '-T', 'respaldo', 'cat', `${directorio}/manifiesto.txt`]).stdout;
+  for (const tabla of ['usuario', 'reunion', 'evidencia', 'registro', 'historial_estado', 'historial_cambio', 'version_malla']) {
+    const esperado = antes.tablas.find((fila) => fila.startsWith(`${tabla}|`))?.split('|')[1];
+    if (esperado === undefined) throw new Error(`La tabla ${tabla} no existe en la base`);
+    const enManifiesto = new RegExp(`^ {2}${tabla} (\\d+)$`, 'm').exec(manifiesto)?.[1];
+    if (enManifiesto !== esperado) throw new Error(`El manifiesto debía contar ${esperado} filas en ${tabla} y trae ${String(enManifiesto)}`);
+  }
+  console.log('   el manifiesto trae el conteo de las 7 tablas principales, igual al de la base');
+
   paso('Un reinicio dentro de la ventana no repite el respaldo de hoy');
   entorno.HORA_RESPALDO = horaActual();
   compose(['up', '-d', '--wait', '--force-recreate', '--no-deps', 'respaldo']);
@@ -304,16 +315,17 @@ try {
   const escritura = compose(['exec', '-T', 'bd', 'psql', '-U', 'postgres', '-d', 'ipss', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], {
     entrada: `begin;
 set local role ipss_api;
-insert into registro (sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, descripcion, fecha_comprometida, actualizado_por)
-  select sesion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, '__prueba_respaldo__', fecha_comprometida, actualizado_por from registro limit 1;
-select correlativo from registro where descripcion = '__prueba_respaldo__';
-select count(*) from historial_estado h join registro r on r.id = h.registro_id where r.descripcion = '__prueba_respaldo__';
+insert into registro (reunion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, procedencia_id, tipo_modificacion_id, retroalimentacion, incorporacion, fecha_solicitud, fecha_comprometida, actualizado_por)
+  select reunion_id, carrera_id, nivel_impacto, asignatura_id, version_malla_id, recurso, procedencia_id, tipo_modificacion_id, '__prueba_respaldo__', incorporacion, fecha_solicitud, fecha_comprometida, actualizado_por
+  from registro order by anio, numero limit 1;
+select correlativo from registro where retroalimentacion = '__prueba_respaldo__';
+select count(*) from historial_estado h join registro r on r.id = h.registro_id where r.retroalimentacion = '__prueba_respaldo__';
 rollback;
 `,
   }).stdout.trim().split('\n');
   if (!/^R-\d{4}-\d{3,}$/.test(escritura[0] ?? '')) throw new Error(`El trigger no asignó el correlativo: ${String(escritura[0])}`);
   if (escritura[1] !== '1') throw new Error(`El trigger de auditoría no escribió el historial (filas: ${String(escritura[1])})`);
-  if (psql("select count(*) from registro where descripcion = '__prueba_respaldo__'") !== '0') throw new Error('La inserción de prueba no se deshizo');
+  if (psql("select count(*) from registro where retroalimentacion = '__prueba_respaldo__'") !== '0') throw new Error('La inserción de prueba no se deshizo');
   console.log(`   ipss_api insertó un registro (${String(escritura[0])}, historial escrito) y se deshizo; triggers y permisos vivos`);
 
   paso('Un respaldo dañado no debe tocar la base');
@@ -331,8 +343,8 @@ rollback;
   console.log('   la base quedó igual (mismos conteos y md5)');
 
   paso('Si la restauración falla a medias, la base queda como estaba');
-  // Una vista de otro dueño que depende de `sesion` hace fallar el DROP en mitad de la transacción.
-  psql('create view bloqueo_prueba as select id from sesion');
+  // Una vista de otro dueño que depende de `reunion` hace fallar el DROP en mitad de la transacción.
+  psql('create view bloqueo_prueba as select id from reunion');
   const antesAtomica = fotografiar();
   const falla = compose(['--profile', 'restauracion', 'run', '--rm', '--no-TTY', 'restaurar', nombre], { permitirFallo: true });
   if (falla.status === 0) throw new Error('La restauración debía fallar con la vista bloqueando el DROP');
