@@ -1,13 +1,13 @@
 # Documento de entrega
 
-Plataforma de validación del perfil de egreso del IPSS. Estado al 13-12-2026: `main` en `af2404b` más las correcciones de esta entrega (los scripts de prueba de proxy y respaldo, y el manifiesto de `respaldar.sh`), que llegan a `main` con el mismo PR que este documento. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
+Plataforma de validación del perfil de egreso del IPSS. Estado al 13-12-2026: `main` en `07077a4`, publicado como `v1.2.1`. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
 
 ## Resumen
 
 - Los 15 requerimientos funcionales están implementados y probados. Cuatro de ellos se construyeron sobre un supuesto que el cliente todavía no confirma (sección [Decisiones que esperan al cliente](#decisiones-que-esperan-al-cliente)).
 - La CI de `main` está en verde. En local pasan `npm test`, `npm run e2e`, `npm run test:respaldo` y `npm run test:proxy`.
 - Las dos últimas, que la CI no corre, estaban rotas por cambios de esquema y de `compose.yaml`. Se corrigieron en esta entrega, junto con el manifiesto de los respaldos, que salía sin conteos (sección [Verificación](#verificación)).
-- La versión publicada más reciente es `v1.1.0`. El servidor de producción todavía no la tiene instalada (sección [Pendientes operativos](#pendientes-operativos)).
+- La versión publicada más reciente es `v1.2.1` (`07077a4`), y es la que corre en producción desde el 13-12-2026 (sección [Pendientes operativos](#pendientes-operativos)).
 
 ## Qué hace y qué queda fuera
 
@@ -41,19 +41,15 @@ La guía completa para TI está en [`instalacion.md`](instalacion.md). En el ser
 | Paso | Qué hacer | Referencia |
 | --- | --- | --- |
 | 1. Archivos | Copiar `infra/` completa desde `main`, con permisos `644` y `755`. | `instalacion.md`, «Archivos» |
-| 2. Variables | Copiar `infra/.env.ejemplo` a `infra/.env` (permisos `600`) y completarlo. `VERSION=v1.1.0`. | `instalacion.md`, «Variables» |
+| 2. Variables | Copiar `infra/.env.ejemplo` a `infra/.env` (permisos `600`) y completarlo. `VERSION=v1.2.1`. | `instalacion.md`, «Variables» |
 | 3. Modo | **Autónomo:** Caddy publica el 80 y el 443. **Detrás de un Traefik existente:** `COMPOSE_FILE=compose.yaml:compose.traefik.yaml`, más `RED_TRAEFIK`, `SUBRED_TRAEFIK` y `SECRETO_PROXY` (`openssl rand -hex 32`, solo hexadecimal). | ADR 0023 y 0024 |
 | 4. Arranque | `docker compose up -d --wait`. `migrar` termina con `Exited (0)` y los demás servicios quedan *healthy*. | `instalacion.md`, «Puesta en marcha» |
 | 5. Datos | Catálogos desde una planilla y cuentas por línea de comandos. | ADR 0018 |
 | 6. Respaldos | Diarios a las 03:00 en el volumen `respaldos`, 14 días. TI debe copiarlos fuera del servidor. | ADR 0019 |
 
-**Al actualizar a `v1.1.0`, todas las cuentas deben cambiar su contraseña en el primer ingreso.** La migración `20261213200000_debe_cambiar_clave` marca todas las cuentas que ya existen, porque cada clave la entregó un operador. Cada persona ingresa con la clave que ya tiene y elige una propia de al menos 15 caracteres. Conviene avisarlo antes. Quien la haya olvidado recibe una temporal nueva con `usuarios restablecer-clave --correo ...` (ADR 0025).
+**Al actualizar desde una versión anterior a `v1.1.0`, todas las cuentas deben cambiar su contraseña en el primer ingreso.** La migración `20261213200000_debe_cambiar_clave` marca todas las cuentas que ya existen, porque cada clave la entregó un operador. Cada persona ingresa con la clave que ya tiene y elige una propia de al menos 15 caracteres. Conviene avisarlo antes. Quien la haya olvidado recibe una temporal nueva con `usuarios restablecer-clave --correo ...` (ADR 0025).
 
-La etiqueta `v1.1.0` apunta a `34b07de`. Su CI (ejecución `49170428867`) publicó `ipss-api` e `ipss-web` en GHCR con los cuatro jobs en verde. Lo que se agregó después a `main` no cambia ninguna respuesta de la API:
-
-- la rotación de registros vive en `infra/compose.yaml` y llega al copiar `infra/`;
-- el código de OpenAPI no sirve el documento ni agrega rutas (ADR 0026);
-- la prueba de rendimiento está fuera de las imágenes.
+La etiqueta `v1.2.1` apunta a `07077a4`. Su CI (ejecución `49191800101`) publicó `ipss-api` e `ipss-web` en GHCR con los cuatro jobs en verde, y es la versión instalada en producción.
 
 ## Matriz de trazabilidad
 
@@ -106,7 +102,7 @@ Corridas locales del 13-12-2026 (hora de Santiago), en un Apple M5 Max con Docke
 
 | Comando | Resultado | Detalle |
 | --- | --- | --- |
-| CI de `main` (`af2404b`, ejecución `49180537328`) | verde | `verificar`, `imagenes` y `e2e` correctos; `publicar` se omite sin etiqueta. `verificar` incluye `npm audit --omit=dev --audit-level=high`, `npm audit signatures`, lint, tipos y `npm test`. |
+| CI de `main` (`07077a4`, ejecución `49191793632`) | verde | `verificar`, `imagenes` y `e2e` correctos; `publicar` se omite sin etiqueta. `verificar` incluye `npm audit --omit=dev --audit-level=high`, `npm audit signatures`, lint, tipos y `npm test`. |
 | `npm test` (21:00) | pasa, código 0 | Reglas de base: 37 correctas y 0 fallas. Migraciones: 9 y 5 comprobaciones correctas. Jest (API): 37 suites y 384 pruebas. Vitest (web): 25 archivos y 229 pruebas. |
 | `npm run e2e` (20:45) | pasa, código 0 | 4 de 4 flujos en Chromium. Al bajar la pila quedaron 0 contenedores y 0 volúmenes. Duró 34 s. |
 | `npm run test:respaldo` (20:58) | pasa, código 0 | El planificador real hizo el respaldo `2026-12-13_2058`, y su manifiesto trae el conteo de las 7 tablas principales, igual al de la base. Tras destruir la base y las evidencias se restauró: sumas `OK`, 19 tablas con conteo y md5 idénticos, 1 refresh token revocado, 33 descargas idénticas byte a byte, ingreso y panel con las mismas cifras. `ipss_api` pudo insertar un registro, con correlativo e historial. También salieron bien los casos de respaldo dañado, restauración fallida a medias, volcado cortado, retención, salud y reintento. Al bajar quedaron 0 volúmenes. Duró 3 min 11 s. |
@@ -191,7 +187,7 @@ Vienen de `contexto-proyecto.md`, «Decisiones abiertas». Mientras no se resuel
 
 | Pendiente | Responsable | Referencia |
 | --- | --- | --- |
-| Instalar `v1.1.0` en el servidor, copiando antes `infra/` desde `main`, y avisar del cambio de contraseña obligatorio | Equipo, con TI | `instalacion.md`, «Actualizar a una versión nueva» |
+| Que cada cuenta de producción elija su contraseña en el primer ingreso (lo exige `v1.2.1`, instalada el 13-12-2026) | Equipo | ADR 0025 |
 | Copiar el volumen `respaldos` fuera del servidor y protegerlo | TI | ADR 0019 |
 | Borrar `~/ipss/claves-iniciales.txt` del servidor una vez entregadas las claves | Equipo | `odd/tasks/despliegue-produccion.md` |
 | PR de Dependabot abiertos: #13, #14, #15, #20 y #26 | Equipo, después de la entrega | `CLAUDE.md` prohíbe cambiar versiones fijadas sin un pedido explícito |
