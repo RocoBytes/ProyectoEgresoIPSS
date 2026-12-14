@@ -31,6 +31,7 @@ El contrato de la API está en [`docs/openapi.json`](docs/openapi.json) (OpenAPI
 
 - [Documento de entrega](docs/entrega.md): trazabilidad de requerimientos, verificación, limitaciones y pendientes
 - [Instalación en el servidor](docs/instalacion.md)
+- [Instalación en Azure](docs/instalacion-azure.md): VM en Chile Central con horario de encendido y respaldos en Blob Storage
 - [Contexto del proyecto](docs/contexto-proyecto.md)
 - [Decisiones de arquitectura](docs/adr/)
 - [Contrato de la API (OpenAPI)](docs/openapi.json)
