@@ -34,6 +34,12 @@ ejecutar('node', ['migracion-longitud.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
 });
+// El relleno de «Nuevo ajuste» falló en producción con un registro cerrado: se prueba sobre registros
+// cerrados y anulados, y que los triggers vuelvan a quedar activos.
+ejecutar('node', ['migracion-registro-cerrado.mjs'], {
+  cwd: import.meta.dirname,
+  env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
+});
 // El cambio de clave obligatorio marca las cuentas que ya existían al migrar: se prueba igual, con filas previas.
 ejecutar('node', ['migracion-debe-cambiar-clave.mjs'], {
   cwd: import.meta.dirname,

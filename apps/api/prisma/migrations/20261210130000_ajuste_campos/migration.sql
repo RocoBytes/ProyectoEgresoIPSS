@@ -1,6 +1,11 @@
 -- «Nuevo Ajuste»: el registro pasa a ser la unidad que se registra, con sus propias fechas,
 -- procedencia, tipo de modificación y textos. Todo es aditivo o renombra columnas: no se borra
 -- ningún dato y el histórico sigue funcionando.
+--
+-- Transacción explícita: `prisma migrate deploy` no envuelve el script en una. En producción esta
+-- migración falló en el relleno y dejó aplicados los ALTER anteriores; con BEGIN/COMMIT un error
+-- deshace todo y la migración se puede volver a aplicar desde el estado previo.
+BEGIN;
 
 -- 1. La sesión deja de ser obligatoria: los ajustes nuevos no cuelgan de una sesión.
 ALTER TABLE "registro" ALTER COLUMN "sesion_id" DROP NOT NULL;
@@ -22,8 +27,16 @@ ALTER TABLE "registro" DROP CONSTRAINT "registro_fecha_efectiva_solo_cerrado";
 
 -- 4. Fecha de solicitud: se rellena con la fecha de la sesión y pasa a ser obligatoria.
 ALTER TABLE "registro" ADD COLUMN "fecha_solicitud" DATE;
+--    El relleno no es una edición de un usuario: se apagan registro_proteger, que rechaza los registros
+--    cerrados o anulados (histórico legítimo; en producción abortó con R-2026-001 cerrado), y
+--    registro_auditar, que atribuiría el relleno a actualizado_por en el historial.
+--    registro_validar_objeto queda activo: es UPDATE OF columnas que este relleno no asigna.
+ALTER TABLE "registro" DISABLE TRIGGER "registro_proteger";
+ALTER TABLE "registro" DISABLE TRIGGER "registro_auditar";
 UPDATE "registro" r SET "fecha_solicitud" = s."fecha" FROM "sesion" s WHERE s."id" = r."sesion_id";
 UPDATE "registro" SET "fecha_solicitud" = COALESCE("fecha_solicitud", "fecha_comprometida", CURRENT_DATE);
+ALTER TABLE "registro" ENABLE TRIGGER "registro_proteger";
+ALTER TABLE "registro" ENABLE TRIGGER "registro_auditar";
 ALTER TABLE "registro" ALTER COLUMN "fecha_solicitud" SET NOT NULL;
 
 -- 5. La fecha comprometida deja de pedirse en el formulario; el histórico la conserva.
@@ -44,12 +57,17 @@ INSERT INTO "procedencia_informacion" ("nombre", "activo")
 SELECT DISTINCT c."nombre", false FROM "canal" c
 ON CONFLICT ("nombre") DO NOTHING;
 
+-- Mismo relleno sin triggers que en el paso 4.
+ALTER TABLE "registro" DISABLE TRIGGER "registro_proteger";
+ALTER TABLE "registro" DISABLE TRIGGER "registro_auditar";
 UPDATE "registro" r
 SET "procedencia_id" = pi."id"
 FROM "sesion" s
 JOIN "canal" c ON c."id" = s."canal_id"
 JOIN "procedencia_informacion" pi ON pi."nombre" = c."nombre"
 WHERE s."id" = r."sesion_id";
+ALTER TABLE "registro" ENABLE TRIGGER "registro_proteger";
+ALTER TABLE "registro" ENABLE TRIGGER "registro_auditar";
 
 -- 9. Claves foráneas e índices.
 ALTER TABLE "registro" ADD CONSTRAINT "registro_procedencia_id_fkey"
@@ -60,3 +78,5 @@ ALTER TABLE "registro" ADD CONSTRAINT "registro_tipo_modificacion_id_fkey"
 CREATE INDEX "registro_procedencia_id_idx" ON "registro"("procedencia_id");
 CREATE INDEX "registro_tipo_modificacion_id_idx" ON "registro"("tipo_modificacion_id");
 CREATE INDEX "registro_fecha_solicitud_idx" ON "registro"("fecha_solicitud");
+
+COMMIT;
