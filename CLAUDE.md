@@ -38,7 +38,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - `npm run catalogos -- <planilla.xlsx | -> [--prueba]`: carga los catálogos desde una planilla en una sola transacción (ADR 0018). `-- --plantilla <salida.xlsx | ->` genera una de ejemplo.
 - `npm run usuarios -- <crear|administrador|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018). `crear --administrador` y `administrador --correo <c> [--quitar]` dan o quitan el permiso de administración, que la aplicación no ofrece (ADR 0028).
 - `npm run openapi`: compila la API y escribe `docs/openapi.json`. Correrlo después de cambiar una ruta o un DTO; `test/openapi.e2e-spec.ts` falla si el archivo quedó desactualizado (ADR 0026).
-- `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los cuatro flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
+- `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los cuatro flujos de Playwright y la prueba de caché de la web (`index.html` con `no-cache`); luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
 - `npm run test:rendimiento`: en un proyecto Compose propio (`ipss-prueba-rendimiento`) carga 1.000 registros y mide con Chromium el panel, el listado y un filtro contra las metas de RNF-01 y 02; sale con 1 si una corrida no cumple (`docs/rendimiento.md`).
 - `npm run test:proxy`: con el Caddyfile real en contenedores propios, comprueba qué X-Forwarded-* llegan a la API detrás de Traefik y en modo autónomo (ADR 0024).
@@ -99,7 +99,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 ## Pruebas y definición de terminado
 
 - Un cambio está terminado cuando tiene su prueba, pasan lint, tipos y pruebas, corre en Compose y coincide con el prototipo.
-- API: Jest contra PostgreSQL real en Docker, sin simular la base. Web: Vitest con Testing Library. Punta a punta: cuatro flujos con Playwright.
+- API: Jest contra PostgreSQL real en Docker, sin simular la base. Web: Vitest con Testing Library. Punta a punta: cuatro flujos con Playwright y la prueba de caché de la web.
 - Las 37 pruebas de reglas de base corren en cada push, y `npm run e2e` también corre en la CI.
 - La CI no corre `npm run test:respaldo`, `npm run test:proxy` ni `npm run test:rendimiento`: se corren a mano antes de cada entrega.
 
