@@ -43,7 +43,7 @@ const MENSAJE_ALCANCE: Record<RolUsuario | 'SIN_ROL', string> = {
 
 const normalizar = (texto: string): string => texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 // Lo mínimo para descartar errores de tipeo; el CHECK de la base solo exige minúsculas y sin espacios en los bordes.
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LARGO_CLAVE_BYTES = 18; // 24 caracteres en base64url
 
 /** Mismo criterio que el CHECK `usuario_correo_normalizado`: sin espacios en los bordes y en minúsculas. */

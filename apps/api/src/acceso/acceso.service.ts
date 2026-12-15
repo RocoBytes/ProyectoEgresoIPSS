@@ -16,7 +16,7 @@ const TOPE_SESION_MS = 8 * 60 * 60_000;
 // primera acaba de rotar. Dentro de esta ventana no se trata como robo (ADR 0009).
 const VENTANA_ROTACION_MS = 10_000;
 
-const ETIQUETAS_ROL: Readonly<Record<Rol, string>> = {
+export const ETIQUETAS_ROL: Readonly<Record<Rol, string>> = {
   DIRECTOR_SECTORIAL: 'Dirección Sectorial',
   DIRECTOR_CARRERA: 'Dirección de Carrera',
   ASEGURAMIENTO_CALIDAD: 'Aseguramiento de la Calidad',
