@@ -29,6 +29,7 @@ El contrato de la API está en [`docs/openapi.json`](docs/openapi.json) (OpenAPI
 
 ## Más información
 
+- [Manual de uso](docs/manual-usuario.md): guía paso a paso, con imágenes, para quienes usan la plataforma
 - [Documento de entrega](docs/entrega.md): trazabilidad de requerimientos, verificación, limitaciones y pendientes
 - [Instalación en el servidor](docs/instalacion.md)
 - [Instalación en Azure](docs/instalacion-azure.md): VM en Chile Central con horario de encendido y respaldos en Blob Storage

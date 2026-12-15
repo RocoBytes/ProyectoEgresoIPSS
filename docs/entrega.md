@@ -1,13 +1,14 @@
 # Documento de entrega
 
-Plataforma de validación del perfil de egreso del IPSS. Estado al 13-12-2026: `main` en `07077a4`, publicado como `v1.2.1`. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
+Plataforma de validación del perfil de egreso del IPSS. Estado al 15-12-2026: `main` en `0d0401b`, publicado como `v1.3.1`. Está dirigido a quienes evalúan el proyecto y al equipo de TI que lo instala y lo opera.
 
 ## Resumen
 
 - Los 15 requerimientos funcionales están implementados y probados. Cuatro de ellos se construyeron sobre un supuesto que el cliente todavía no confirma (sección [Decisiones que esperan al cliente](#decisiones-que-esperan-al-cliente)).
 - La CI de `main` está en verde. En local pasan `npm test`, `npm run e2e`, `npm run test:respaldo` y `npm run test:proxy`.
 - Las dos últimas, que la CI no corre, estaban rotas por cambios de esquema y de `compose.yaml`. Se corrigieron en esta entrega, junto con el manifiesto de los respaldos, que salía sin conteos (sección [Verificación](#verificación)).
-- La versión publicada más reciente es `v1.2.1` (`07077a4`), y es la que corre en producción desde el 13-12-2026 (sección [Pendientes operativos](#pendientes-operativos)).
+- La versión publicada más reciente es `v1.3.1` (`0d0401b`), y es la que corre en `ipss.futura.cl`, el ambiente de prueba del cliente, desde el 15-12-2026 (sección [Pendientes operativos](#pendientes-operativos)). Respecto de `v1.2.1` suma la administración de cuentas desde la aplicación (ADR 0028), los valores iniciales de procedencia y tipo de modificación (ADR 0027), y `index.html` sin caché, para que cada despliegue se vea de inmediato.
+- Quien usa la plataforma tiene una guía paso a paso con imágenes: [`manual-usuario.md`](manual-usuario.md).
 
 ## Qué hace y qué queda fuera
 
@@ -41,7 +42,7 @@ La guía completa para TI está en [`instalacion.md`](instalacion.md). En el ser
 | Paso | Qué hacer | Referencia |
 | --- | --- | --- |
 | 1. Archivos | Copiar `infra/` completa desde `main`, con permisos `644` y `755`. | `instalacion.md`, «Archivos» |
-| 2. Variables | Copiar `infra/.env.ejemplo` a `infra/.env` (permisos `600`) y completarlo. `VERSION=v1.2.1`. | `instalacion.md`, «Variables» |
+| 2. Variables | Copiar `infra/.env.ejemplo` a `infra/.env` (permisos `600`) y completarlo. `VERSION=v1.3.1`. | `instalacion.md`, «Variables» |
 | 3. Modo | **Autónomo:** Caddy publica el 80 y el 443. **Detrás de un Traefik existente:** `COMPOSE_FILE=compose.yaml:compose.traefik.yaml`, más `RED_TRAEFIK`, `SUBRED_TRAEFIK` y `SECRETO_PROXY` (`openssl rand -hex 32`, solo hexadecimal). | ADR 0023 y 0024 |
 | 4. Arranque | `docker compose up -d --wait`. `migrar` termina con `Exited (0)` y los demás servicios quedan *healthy*. | `instalacion.md`, «Puesta en marcha» |
 | 5. Datos | Catálogos desde una planilla y cuentas por línea de comandos. | ADR 0018 |
@@ -49,7 +50,7 @@ La guía completa para TI está en [`instalacion.md`](instalacion.md). En el ser
 
 **Al actualizar desde una versión anterior a `v1.1.0`, todas las cuentas deben cambiar su contraseña en el primer ingreso.** La migración `20261213200000_debe_cambiar_clave` marca todas las cuentas que ya existen, porque cada clave la entregó un operador. Cada persona ingresa con la clave que ya tiene y elige una propia de al menos 15 caracteres. Conviene avisarlo antes. Quien la haya olvidado recibe una temporal nueva con `usuarios restablecer-clave --correo ...` (ADR 0025).
 
-La etiqueta `v1.2.1` apunta a `07077a4`. Su CI (ejecución `49191800101`) publicó `ipss-api` e `ipss-web` en GHCR con los cuatro jobs en verde, y es la versión instalada en producción.
+La etiqueta `v1.3.1` apunta a `0d0401b`. Su CI (ejecución `49650915491`) publicó `ipss-api` e `ipss-web` en GHCR con los cuatro jobs en verde, y es la versión instalada en `ipss.futura.cl`.
 
 ## Matriz de trazabilidad
 
@@ -187,7 +188,7 @@ Vienen de `contexto-proyecto.md`, «Decisiones abiertas». Mientras no se resuel
 
 | Pendiente | Responsable | Referencia |
 | --- | --- | --- |
-| Que cada cuenta de producción elija su contraseña en el primer ingreso (lo exige `v1.2.1`, instalada el 13-12-2026) | Equipo | ADR 0025 |
+| Que cada cuenta elija su contraseña en el primer ingreso (lo exige desde `v1.1.0`; `v1.3.1` está instalada desde el 15-12-2026) | Equipo | ADR 0025 |
 | Copiar el volumen `respaldos` fuera del servidor y protegerlo. Si se instala en Azure, el procedimiento está en `instalacion-azure.md`, sección 8; queda pendiente aplicarlo | TI | ADR 0019; `instalacion-azure.md` |
 | Borrar `~/ipss/claves-iniciales.txt` del servidor una vez entregadas las claves | Equipo | `odd/tasks/despliegue-produccion.md` |
 | PR de Dependabot abiertos: #13, #14, #15, #20 y #26 | Equipo, después de la entrega | `CLAUDE.md` prohíbe cambiar versiones fijadas sin un pedido explícito |
