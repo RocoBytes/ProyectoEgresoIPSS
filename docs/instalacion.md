@@ -91,6 +91,14 @@ docker compose exec -T api node dist/cli/usuarios.js crear --correo ana.perez@in
 
 Roles: `DIRECTOR_SECTORIAL` (con `--sector`, repetible), `DIRECTOR_CARRERA` (con `--carrera`, repetible) y `ASEGURAMIENTO_CALIDAD`. El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro. Para una clave nueva o un bloqueo, `usuarios restablecer-clave --correo ...`. También existen `desactivar`, `activar` y `listar`. Nada se borra: una cuenta se desactiva.
 
+**Administradoras (ADR 0028).** La administración de cuentas desde la aplicación es un permiso aparte del rol y lo da solo TI por línea de comandos. Para crear la primera administradora, sin rol de trabajo:
+
+```sh
+docker compose exec -T api node dist/cli/usuarios.js crear --correo bea.soto@instituto.cl --nombre "Bea Soto" --administrador
+```
+
+Ella entra, elige su clave y ve solo «Usuarios», donde crea las demás cuentas y les asigna rol y alcance. Para dar el permiso a una cuenta que ya existe, `usuarios administrador --correo ...`; para quitarlo, agregar `--quitar` (una cuenta sin rol necesita un rol antes). `listar` muestra la columna `ADMIN`. Desactivar, activar o restablecer la clave de una administradora se hace solo por aquí.
+
 **Cambio de clave obligatorio (ADR 0025).** Una cuenta creada con `crear` o con la clave restablecida por `restablecer-clave` queda marcada: la persona ingresa con la clave temporal y la aplicación la lleva a «Cambia tu contraseña», sin dejarla usar nada más hasta elegir una propia (al menos 15 caracteres). Mientras tanto la API responde 403 a todo salvo el perfil y el cambio de clave. `listar` muestra la columna `CLAVE`: `temporal` si el cambio está pendiente, `propia` si ya la cambió. Después, cada persona puede volver a cambiarla desde «Cambiar contraseña» en el menú de usuario.
 
 ## Respaldos

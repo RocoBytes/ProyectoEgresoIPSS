@@ -34,17 +34,20 @@ Las versiones de malla (RF-06) y la exportación a Excel (RF-10) van al final, s
 
 Así se comporta el prototipo. El alcance por perfil sigue pendiente de confirmación del cliente.
 
-| Acción | Director Sectorial | Director de Carrera | Aseguramiento de la Calidad |
-|---|---|---|---|
-| Consultar panel, listado y detalle | Todo | Todo | Todo |
-| Descargar evidencia | Sí | Sí | Sí |
-| Crear ajustes | Carreras de sus sectores | Sus carreras | No |
-| Editar, cerrar y anular un registro | Carreras de sus sectores | Sus carreras | No |
-| Subir versión de malla | Carreras de sus sectores | Sus carreras | No |
-| Crear reuniones | Sus sectores | Sectores de sus carreras | No |
-| Vincular ajustes a una reunión | Ajustes de sus sectores | Ajustes de sus carreras | No |
+| Acción | Director Sectorial | Director de Carrera | Aseguramiento de la Calidad | Administradora sin rol |
+|---|---|---|---|---|
+| Consultar panel, listado y detalle | Todo | Todo | Todo | No |
+| Descargar evidencia | Sí | Sí | Sí | No |
+| Crear ajustes | Carreras de sus sectores | Sus carreras | No | No |
+| Editar, cerrar y anular un registro | Carreras de sus sectores | Sus carreras | No | No |
+| Subir versión de malla | Carreras de sus sectores | Sus carreras | No | No |
+| Crear reuniones | Sus sectores | Sectores de sus carreras | No | No |
+| Vincular ajustes a una reunión | Ajustes de sus sectores | Ajustes de sus carreras | No | No |
+| Administrar cuentas (pantalla Usuarios) | Solo si además es administradora | Solo si además es administradora | Solo si además es administradora | Sí |
 
 Fuera de su alcance, un director ve el registro en modo consulta con el motivo a la vista.
+
+Desde el 15-12-2026 la administración de cuentas es un permiso aparte del rol (ADR 0028). Una administradora crea cuentas, elige su rol, les asigna uno o varios alcances, los corrige, las desactiva o activa y restablece claves. Si además tiene un rol, suma lo que ese rol permite, con el mismo correo; sin rol, solo ve «Usuarios». El permiso se da y se quita solo por línea de comandos, y desactivar o restablecer a una administradora también.
 
 ## Requerimientos funcionales
 
@@ -121,7 +124,7 @@ Dieciséis tablas previstas. La validación ya probó seis con sus reglas: `reun
 - `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales, que carga la migración `20261215120000_catalogos_ajuste_iniciales` (ADR 0027).
 - `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales, cargados por la misma migración.
 - `version_malla`: carrera, año, vigente desde, archivo y quién la subió. Única por carrera y año.
-- `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos, bloqueado hasta y `debe_cambiar_clave`.
+- `usuario`: correo único, nombre, hash de la contraseña, rol (opcional: solo falta en una administradora), `es_administrador`, activo, proveedor de identidad, intentos fallidos, bloqueado hasta y `debe_cambiar_clave`.
 - `refresh_token`: usuario, hash, expira en y revocado en.
 - `reunion`: sector (nulo en el histórico), canal (tipo de instancia), fecha, instancia, participantes de texto libre (histórico), creada por y creada en. Antes se llamaba `sesion`.
 - `participante`: reunión, nombre, profesión, cargo, organización, tipo de vínculo y orden. Es la foto de esa reunión; la API solo inserta y nunca actualiza.
