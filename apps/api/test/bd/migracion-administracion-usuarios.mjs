@@ -92,9 +92,13 @@ try {
 
   paso('ipss_api puede borrar en usuario_sector', (await puedeBorrar('usuario_sector')) === true);
   paso('ipss_api puede borrar en usuario_carrera', (await puedeBorrar('usuario_carrera')) === true);
-  for (const tabla of ['usuario', 'refresh_token', 'sector', 'carrera', 'registro', 'reunion', 'evidencia']) {
-    paso(`ipss_api sigue sin DELETE sobre ${tabla}`, (await puedeBorrar(tabla)) === false);
-  }
+  // El conjunto completo, no una lista de tablas: así una migración futura que dé DELETE o TRUNCATE sobre
+  // cualquier otra tabla rompe esta prueba.
+  const { rows: borrables } = await cliente.query(
+    "SELECT DISTINCT table_name AS tabla FROM information_schema.role_table_grants WHERE grantee = 'ipss_api' AND privilege_type IN ('DELETE', 'TRUNCATE') ORDER BY 1",
+  );
+  const tablas = borrables.map((f) => f.tabla);
+  paso('ipss_api solo puede borrar en las dos tablas de alcance, y no puede truncar ninguna', JSON.stringify(tablas) === JSON.stringify(['usuario_carrera', 'usuario_sector']), tablas.join(', '));
 } catch (error) {
   fallas++;
   console.log(`FALLA la migración no se pudo aplicar -> ${String(error.message).split('\n')[0]}`);

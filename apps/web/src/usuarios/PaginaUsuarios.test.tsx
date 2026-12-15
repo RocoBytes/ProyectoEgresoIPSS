@@ -121,6 +121,34 @@ describe('PaginaUsuarios', () => {
     expect(api.cuerpos[indice]).toEqual({ correo: 'nueva@instituto.example', nombre: 'Nueva Directora', rol: 'DIRECTOR_SECTORIAL', sectorIds: ['s1'], carreraIds: [] });
   });
 
+  it('anuncia el error de alcance que devuelve la API', async () => {
+    preparar(administradora, {
+      'POST /api/usuarios': () =>
+        respuestaJson(400, { statusCode: 400, message: 'La solicitud tiene datos inválidos', errores: [{ campo: 'sectorIds', mensaje: 'Un director sectorial necesita al menos un sector.' }] }),
+    });
+    const dialogo = await abrirNuevaCuenta();
+    fireEvent.change(within(dialogo).getByLabelText('Correo'), { target: { value: 'sin.sector@instituto.example' } });
+    fireEvent.change(within(dialogo).getByLabelText('Nombre'), { target: { value: 'Sin Sector' } });
+    fireEvent.change(within(dialogo).getByLabelText('Rol'), { target: { value: 'DIRECTOR_SECTORIAL' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Crear cuenta' }));
+    expect((await within(dialogo).findByRole('alert')).textContent).toBe('Un director sectorial necesita al menos un sector.');
+  });
+
+  it('editar precarga el rol y el alcance, y envía las listas completas', async () => {
+    const api = preparar(administradora, { 'PATCH /api/usuarios/c1': () => respuestaJson(200, { ...directora, nombre: 'Daniela D.' }) });
+    const fila = await filaDe('Daniela Directora');
+    await waitFor(() => expect(within(fila).getByRole<HTMLButtonElement>('button', { name: 'Editar la cuenta de Daniela Directora' }).disabled).toBe(false));
+    fireEvent.click(within(fila).getByRole('button', { name: 'Editar la cuenta de Daniela Directora' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar a Daniela Directora' });
+    expect(within(dialogo).getByLabelText<HTMLSelectElement>('Rol').value).toBe('DIRECTOR_SECTORIAL');
+    expect(within(dialogo).getByRole<HTMLInputElement>('checkbox', { name: 'Tecnologías' }).checked).toBe(true);
+    expect(within(dialogo).queryByLabelText('Correo')).toBeNull();
+    fireEvent.change(within(dialogo).getByLabelText('Nombre'), { target: { value: 'Daniela D.' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(api.llamadas).toContain('PATCH /api/usuarios/c1'));
+    expect(api.cuerpos[api.llamadas.indexOf('PATCH /api/usuarios/c1')]).toEqual({ nombre: 'Daniela D.', rol: 'DIRECTOR_SECTORIAL', sectorIds: ['s1'], carreraIds: [] });
+  });
+
   it('no ofrece desactivar ni restablecer la clave de una cuenta administradora', async () => {
     preparar();
     const filaAdmin = await filaDe('Ana Admin');

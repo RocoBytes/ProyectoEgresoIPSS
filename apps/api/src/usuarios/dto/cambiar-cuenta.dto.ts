@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import type { CambiosCuenta } from '@ipss/shared';
 import { TODOS_LOS_ROLES } from '../../acceso/roles';
@@ -8,7 +8,8 @@ import type { Rol } from '../../generated/prisma/enums';
 /** Cada campo es opcional: lo que no viene no cambia. Una lista de alcance reemplaza la anterior completa. */
 export class CambiarCuentaDto implements CambiosCuenta {
   @ApiPropertyOptional({ minLength: 1, maxLength: 120 })
-  @IsOptional()
+  // No @IsOptional(): dejaría pasar null hasta la base. Solo se omite si no viene.
+  @ValidateIf((_cuerpo: unknown, valor: unknown) => valor !== undefined)
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @MaxLength(120, { message: 'El nombre admite como máximo 120 caracteres.' })
   @MinLength(1, { message: 'Escribe el nombre de la persona.' })

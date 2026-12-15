@@ -136,6 +136,20 @@ describe('/api/usuarios: administración de cuentas (e2e contra PostgreSQL real)
     expect((await llamar(ap.url, 'GET', '/api/reportes/panel', { cookies: cPropia })).estado).toBe(403);
   });
 
+  it('al editar, un nombre nulo o un id de alcance malo es un 400 en su campo, no un 500', async () => {
+    const creada = await crear({ correo: correoNuevo('nulo'), nombre: 'Nulo', rol: 'DIRECTOR_SECTORIAL', sectorIds: [e.sectorA], carreraIds: [] });
+    const id = creada.cuerpo.cuenta.id;
+    const nombreNulo = await cambiar(id, { nombre: null });
+    expect(nombreNulo.estado).toBe(400);
+    expect(errorEn(nombreNulo.cuerpo, 'nombre')).toBeDefined();
+    const malFormado = await cambiar(id, { sectorIds: ['no-es-un-uuid'] });
+    expect(malFormado.estado).toBe(400);
+    expect(errorEn(malFormado.cuerpo, 'sectorIds')).toBeDefined();
+    const inexistente = await cambiar(id, { sectorIds: [ID_INEXISTENTE] });
+    expect(inexistente.estado).toBe(400);
+    expect(errorEn(inexistente.cuerpo, 'sectorIds')?.mensaje).toBe('Alguno de los sectores elegidos no existe.');
+  });
+
   it('solo una cuenta administradora puede quedar sin rol', async () => {
     const r = await cambiar(e.calidad.id, { rol: null });
     expect(r.estado).toBe(400);

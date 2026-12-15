@@ -151,7 +151,12 @@ function Contenido({ cuenta, idPropio, opciones, alCerrar, alCrear }: Props) {
           })}
         </fieldset>
       )}
-      {errorAlcance !== null && <p className="text-[12.5px] font-medium text-error">{errorAlcance}</p>}
+      {/* Se anuncia: es el error más probable del servidor y no tiene un control propio junto al que mostrarse. */}
+      {errorAlcance !== null && (
+        <p role="alert" className="text-[12.5px] font-medium text-error">
+          {errorAlcance}
+        </p>
+      )}
       {errorGeneral !== null && (
         <Aviso tipo="error" rol="alert">
           {errorGeneral}

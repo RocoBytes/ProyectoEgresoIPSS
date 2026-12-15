@@ -7,13 +7,15 @@ interface Props {
   titulo: string;
   alCerrar: () => void;
   children: ReactNode;
+  /** Falso cuando cerrar por accidente pierde algo que no se puede recuperar (una clave temporal). */
+  cerrarConEscape?: boolean;
 }
 
 /**
  * Diálogo modal sobre `<dialog>` nativo: showModal() atrapa el foco y deja el resto inerte.
  * El contenido solo existe mientras está abierto, así los formularios internos empiezan limpios.
  */
-export function Dialogo({ abierto, titulo, alCerrar, children }: Props) {
+export function Dialogo({ abierto, titulo, alCerrar, children, cerrarConEscape = true }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const previo = useRef<HTMLElement | null>(null);
 
@@ -40,12 +42,12 @@ export function Dialogo({ abierto, titulo, alCerrar, children }: Props) {
       onCancel={(evento) => {
         // Escape nativo: se cierra por estado para no dejar el estado de React desfasado.
         evento.preventDefault();
-        alCerrar();
+        if (cerrarConEscape) alCerrar();
       }}
       onKeyDown={(evento) => {
         if (evento.key === 'Escape') {
           evento.preventDefault();
-          alCerrar();
+          if (cerrarConEscape) alCerrar();
         }
       }}
       className="m-auto w-[min(560px,calc(100vw-32px))] rounded-r border border-borde bg-superficie p-0 text-texto shadow-sombra-2 backdrop:bg-navy/50"
