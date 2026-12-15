@@ -45,3 +45,8 @@ ejecutar('node', ['migracion-debe-cambiar-clave.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
 });
+// Una instalación nueva tiene que permitir crear ajustes: procedencia y tipo de modificación traen sus valores iniciales.
+ejecutar('node', ['migracion-catalogos-iniciales.mjs'], {
+  cwd: import.meta.dirname,
+  env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
+});
