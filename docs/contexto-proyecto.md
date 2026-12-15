@@ -118,8 +118,8 @@ Dieciséis tablas previstas. La validación ya probó seis con sus reglas: `reun
 - `carrera`: sector y nombre. Son 48.
 - `asignatura`: carrera, código y nombre.
 - `canal`: nombre y activo. Son 6. Es el «tipo de instancia» de la reunión y queda para el histórico.
-- `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales.
-- `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales.
+- `procedencia_informacion`: nombre y activo. Catálogo editable; once valores iniciales, que carga la migración `20261215120000_catalogos_ajuste_iniciales` (ADR 0027).
+- `tipo_modificacion`: nombre y activo. Catálogo editable; once valores iniciales, cargados por la misma migración.
 - `version_malla`: carrera, año, vigente desde, archivo y quién la subió. Única por carrera y año.
 - `usuario`: correo único, nombre, hash de la contraseña, rol, activo, proveedor de identidad, intentos fallidos, bloqueado hasta y `debe_cambiar_clave`.
 - `refresh_token`: usuario, hash, expira en y revocado en.
