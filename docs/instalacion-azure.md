@@ -1,8 +1,8 @@
 # Instalación en Azure
 
-Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.2.1`. Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
+Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.3.0`. Quien la usa día a día tiene su propia guía: [`manual-usuario.md`](manual-usuario.md). Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
 
-> **Estado de este manual.** Los pasos se contrastaron con la documentación oficial vigente al 13-12-2026, y el `infra/` de `v1.2.1` se validó con `docker compose config`. **Los autores no ejecutaron el manual de punta a punta en Azure.** Antes de instalar en producción conviene hacer una prueba en seco en una suscripción de pruebas o en un grupo de recursos aparte, y borrarlo al terminar con `az group delete --name <GRUPO>`.
+> **Estado de este manual.** Los pasos se contrastaron con la documentación oficial vigente al 13-12-2026, y el `infra/` de `v1.2.1` se validó con `docker compose config`; el de `v1.3.0` es idéntico. **Los autores no ejecutaron el manual de punta a punta en Azure.** Antes de instalar en producción conviene hacer una prueba en seco en una suscripción de pruebas o en un grupo de recursos aparte, y borrarlo al terminar con `az group delete --name <GRUPO>`.
 
 ## Cómo leer este manual
 
@@ -262,15 +262,15 @@ Referencias: [instalar Docker Engine en Ubuntu](https://docs.docker.com/engine/i
 
 ## 6. Instalar la plataforma
 
-Este paso descarga `infra/` de `v1.2.1`, genera los secretos en la propia VM y levanta los servicios. Las imágenes `ghcr.io/rocobytes/ipss-api:v1.2.1` e `ipss-web:v1.2.1` son públicas en GHCR.
+Este paso descarga `infra/` de `v1.3.0`, genera los secretos en la propia VM y levanta los servicios. Las imágenes `ghcr.io/rocobytes/ipss-api:v1.3.0` e `ipss-web:v1.3.0` son públicas en GHCR.
 
-### 6.1 Descargar `infra/` de la versión `v1.2.1`
+### 6.1 Descargar `infra/` de la versión `v1.3.0`
 
 ```sh
 umask                    # debe decir 0002 o 0022
 mkdir -p ~/ipss && cd ~/ipss
-curl -fsSL https://github.com/RocoBytes/ProyectoEgresoIPSS/archive/refs/tags/v1.2.1.tar.gz \
-  | tar -xzf - --strip-components=1 ProyectoEgresoIPSS-1.2.1/infra
+curl -fsSL https://github.com/RocoBytes/ProyectoEgresoIPSS/archive/refs/tags/v1.3.0.tar.gz \
+  | tar -xzf - --strip-components=1 ProyectoEgresoIPSS-1.3.0/infra
 ls -l infra infra/respaldo
 ```
 
@@ -286,7 +286,7 @@ install -m 600 /dev/null .env
 cat >> .env <<EOF
 DOMINIO=<DOMINIO>
 GHCR_ORG=rocobytes
-VERSION=v1.2.1
+VERSION=v1.3.0
 CLAVE_BD_SUPERUSUARIO=$(openssl rand -hex 24)
 CLAVE_BD_MIGRADOR=$(openssl rand -hex 24)
 CLAVE_BD_API=$(openssl rand -hex 24)
@@ -350,7 +350,13 @@ docker compose exec -T api node dist/cli/usuarios.js listar
 - El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro.
 - En su primer ingreso, cada persona debe elegir una contraseña propia de al menos 15 caracteres (ADR 0025).
 - `restablecer-clave`, `desactivar` y `activar` se explican en «Usuarios» de [`instalacion.md`](instalacion.md#usuarios).
-- Para que alguien del IPSS administre las cuentas desde la aplicación, créale una cuenta con `--administrador` (sin `--rol` si solo administrará): ve la sección «Usuarios» y crea las demás (ADR 0028).
+- **Primera administradora.** Para que alguien del IPSS cree y corrija las cuentas desde la aplicación, sin pedírselo a TI, créale una cuenta con `--administrador`. Sin `--rol`, solo verá la sección «Usuarios» (ADR 0028):
+
+  ```sh
+  docker compose exec -T api node dist/cli/usuarios.js crear --correo bea.soto@instituto.cl --nombre "Bea Soto" --administrador
+  ```
+
+  Entrégale la clave temporal y la guía [`manual-usuario.md`](manual-usuario.md), sección 10.
 
 ## 7. Horario de encendido
 
@@ -744,7 +750,7 @@ Siempre con un respaldo previo y con una copia de la configuración actual. Hace
    sudo systemctl start subir-respaldos.service
    ```
 
-2. Copia de la configuración actual, con su `.env`. `<VERSION_ACTUAL>` es la que figura en `VERSION`; hoy, `v1.2.1`.
+2. Copia de la configuración actual, con su `.env`. `<VERSION_ACTUAL>` es la que figura en `VERSION`; hoy, `v1.3.0`.
 
    ```sh
    cd ~/ipss && cp -a infra infra-<VERSION_ACTUAL>
