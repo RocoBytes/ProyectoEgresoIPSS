@@ -129,7 +129,10 @@ model Usuario {
   correo                String            @unique
   nombre                String
   hashContrasena        String            @map("hash_contrasena")
-  rol                   Rol
+  // Rol de trabajo; solo puede faltar si la cuenta administra (CHECK usuario_rol_o_administrador, ADR 0028).
+  rol                   Rol?
+  // Permiso aparte del rol: administra cuentas desde la aplicación. Se da y se quita solo por línea de comandos.
+  esAdministrador       Boolean           @default(false) @map("es_administrador")
   activo                Boolean           @default(true)
   proveedorIdentidad    String?           @map("proveedor_identidad")
   intentosFallidos      Int               @default(0) @map("intentos_fallidos")

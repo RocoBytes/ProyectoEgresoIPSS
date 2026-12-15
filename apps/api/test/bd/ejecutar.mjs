@@ -50,3 +50,8 @@ ejecutar('node', ['migracion-catalogos-iniciales.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
 });
+// La administración de usuarios hace opcional el rol y da DELETE solo sobre las tablas de alcance.
+ejecutar('node', ['migracion-administracion-usuarios.mjs'], {
+  cwd: import.meta.dirname,
+  env: { ...process.env, DATABASE_URL: URL_API, DATABASE_URL_MIGRADOR: URL_MIGRADOR },
+});
