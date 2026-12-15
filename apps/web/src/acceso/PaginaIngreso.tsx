@@ -142,7 +142,7 @@ export function PaginaIngreso() {
     mutationFn: ingresar,
     onSuccess: (usuario) => {
       cliente.setQueryData(CLAVE_SESION, usuario);
-      mostrarToast(`Sesión iniciada como ${usuario.etiquetaRol}.`);
+      mostrarToast(`Sesión iniciada como ${usuario.etiquetaRol ?? 'Administradora'}.`);
       void navegar(destinoSeguro(parametros.get('volver')), { replace: true });
     },
     onError: (error) => {

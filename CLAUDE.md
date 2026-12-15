@@ -36,7 +36,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 - `npm test`: recrea la base de pruebas, corre las 37 pruebas de reglas y las de migraciones, y después Jest (API) y Vitest (web).
 - `npm run test:bd`: solo las 37 pruebas de reglas de base y las de migraciones, con el rol `ipss_api`. Corren sobre `bd-pruebas` (127.0.0.1:55433, en memoria), que se recrea en cada corrida.
 - `npm run catalogos -- <planilla.xlsx | -> [--prueba]`: carga los catálogos desde una planilla en una sola transacción (ADR 0018). `-- --plantilla <salida.xlsx | ->` genera una de ejemplo.
-- `npm run usuarios -- <crear|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018).
+- `npm run usuarios -- <crear|administrador|desactivar|activar|restablecer-clave|listar> ...`: administra cuentas por línea de comandos (ADR 0018). `crear --administrador` y `administrador --correo <c> [--quitar]` dan o quitan el permiso de administración, que la aplicación no ofrece (ADR 0028).
 - `npm run openapi`: compila la API y escribe `docs/openapi.json`. Correrlo después de cambiar una ruta o un DTO; `test/openapi.e2e-spec.ts` falla si el archivo quedó desactualizado (ADR 0026).
 - `npm run e2e`: levanta la pila completa en Compose (proyecto `ipss-e2e`), siembra y corre los cuatro flujos de Playwright; luego la baja con sus volúmenes. Instalar Chromium una vez con `npx playwright install chromium` (ADR 0020).
 - `npm run test:respaldo`: respalda, destruye, restaura y compara en un proyecto Compose propio (ADR 0019).
@@ -52,7 +52,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 
 ## Arquitectura de la API
 
-- Monolito modular con ocho módulos de dominio: `acceso`, `catalogos`, `ajustes`, `reuniones`, `registros`, `evidencias`, `mallas`, `reportes`. Además están `salud` y los de apoyo `comun` y `prisma`.
+- Monolito modular con nueve módulos de dominio: `acceso`, `catalogos`, `ajustes`, `reuniones`, `registros`, `evidencias`, `mallas`, `reportes`, `usuarios` (administración de cuentas, ADR 0028). Además están `salud` y los de apoyo `comun` y `prisma`.
 - Tres capas por módulo: controlador (HTTP, DTO, guard), servicio (caso de uso y transacción), Prisma (datos). Sin repositorio genérico por tabla.
 - Interfaces solo donde hay dos implementaciones o una prueba que la pide: almacenamiento de evidencias (disco local hoy, S3 compatible después) y reloj inyectable.
 - Entrada: DTO con class-validator. `ValidationPipe` global con `whitelist`, `forbidNonWhitelisted` y `transform`.
@@ -66,7 +66,7 @@ Requieren Node 26.13.1 con npm 11.20 (`.nvmrc`) y Docker en ejecución. Todos se
 ## Base de datos
 
 - Las invariantes viven en la base: CHECK de cierre (fecha efectiva y evidencia) y de anulación (motivo); trigger que asigna el correlativo R-AAAA-NNN desde `contador_correlativo` con bloqueo de fila; trigger que rechaza cambios sobre registros cerrados o anulados; trigger que escribe `historial_estado` e `historial_cambio`.
-- Dos roles: `ipss_migrador`, dueño del esquema y usado solo por las migraciones, e `ipss_api`, sin DELETE ni TRUNCATE y con solo lectura sobre los historiales y el contador. La API nunca se conecta como migrador.
+- Dos roles: `ipss_migrador`, dueño del esquema y usado solo por las migraciones, e `ipss_api`, sin DELETE ni TRUNCATE (salvo DELETE sobre `usuario_sector` y `usuario_carrera`, para quitar alcances, ADR 0028) y con solo lectura sobre los historiales y el contador. La API nunca se conecta como migrador.
 - El SQL de reglas va escrito a mano dentro de la migración de Prisma. No se regenera ni se simplifica. Todo cambio a esas reglas exige que pasen las 37 pruebas de reglas de base.
 - Nada se borra: un registro se anula y un usuario se desactiva.
 - Tablas y columnas en español, `snake_case`, en singular (`registro`, `fecha_comprometida`). Identificadores UUID.

@@ -14,7 +14,7 @@ import { CambiarClaveDto, POLITICA_CLAVE } from './dto/cambiar-clave.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { LimitePorIpGuard } from './limite-por-ip.guard';
 import { DURACION_ACCESO_SEGUNDOS } from './tokens.service';
-import { AdmiteClaveTemporal, Publica, Roles, TODOS_LOS_ROLES } from './roles';
+import { AdmiteClaveTemporal, ConSesion, Publica } from './roles';
 import { FamiliaSesion, UsuarioActual, type UsuarioAutenticado } from './usuario-autenticado';
 
 const LIMITE_POR_IP = 20;
@@ -82,7 +82,7 @@ export class AccesoController {
   @ApiNoContentResponse({ description: 'Contraseña cambiada.' })
   @BloqueoOLimiteDocumentado(LIMITE_POR_IP, VENTANA_POR_IP_MS)
   @AdmiteClaveTemporal()
-  @Roles(...TODOS_LOS_ROLES)
+  @ConSesion()
   @UseGuards(LimitePorIpGuard)
   @Throttle({ default: { limit: LIMITE_POR_IP, ttl: VENTANA_POR_IP_MS } })
   @Post('cambiar-clave')
@@ -147,7 +147,7 @@ export class AccesoController {
   @ApiOperation({ summary: 'Perfil del usuario con sesión', description: 'Incluye `debeCambiarClave`: una cuenta con contraseña temporal también puede consultarlo.' })
   @ApiOkResponse({ description: 'Perfil del usuario (`UsuarioActual` de @ipss/shared).' })
   @AdmiteClaveTemporal()
-  @Roles(...TODOS_LOS_ROLES)
+  @ConSesion()
   @Get('yo')
   async yo(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilUsuario> {
     const perfil = await this.acceso.perfil(usuario.id);

@@ -350,6 +350,7 @@ docker compose exec -T api node dist/cli/usuarios.js listar
 - El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro.
 - En su primer ingreso, cada persona debe elegir una contraseña propia de al menos 15 caracteres (ADR 0025).
 - `restablecer-clave`, `desactivar` y `activar` se explican en «Usuarios» de [`instalacion.md`](instalacion.md#usuarios).
+- Para que alguien del IPSS administre las cuentas desde la aplicación, créale una cuenta con `--administrador` (sin `--rol` si solo administrará): ve la sección «Usuarios» y crea las demás (ADR 0028).
 
 ## 7. Horario de encendido
 

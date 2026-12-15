@@ -37,6 +37,42 @@
         ],
         "type": "object"
       },
+      "CambiarCuentaDto": {
+        "properties": {
+          "carreraIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rol": {
+            "description": "null solo para una cuenta administradora.",
+            "enum": [
+              "DIRECTOR_SECTORIAL",
+              "DIRECTOR_CARRERA",
+              "ASEGURAMIENTO_CALIDAD"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "sectorIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "CerrarRegistroDto": {
         "properties": {
           "comentario": {
@@ -51,6 +87,56 @@
         },
         "required": [
           "fechaAplicacion"
+        ],
+        "type": "object"
+      },
+      "CrearCuentaDto": {
+        "properties": {
+          "carreraIds": {
+            "description": "Carreras del alcance: una o más para Dirección de Carrera, ninguna para los demás roles.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "correo": {
+            "description": "Se guarda sin espacios y en minúsculas.",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rol": {
+            "description": "Desde la aplicación toda cuenta nueva lleva rol: el permiso de administración solo se da por línea de comandos.",
+            "enum": [
+              "DIRECTOR_SECTORIAL",
+              "DIRECTOR_CARRERA",
+              "ASEGURAMIENTO_CALIDAD"
+            ],
+            "type": "string"
+          },
+          "sectorIds": {
+            "description": "Sectores del alcance: uno o más para Dirección Sectorial, ninguno para los demás roles.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "correo",
+          "nombre",
+          "rol",
+          "sectorIds",
+          "carreraIds"
         ],
         "type": "object"
       },
@@ -739,7 +825,7 @@
                 }
               }
             },
-            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -775,11 +861,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -836,11 +929,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -928,11 +1028,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1008,11 +1115,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1114,7 +1228,7 @@
                 }
               }
             },
-            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1273,11 +1387,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1313,11 +1434,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1471,11 +1599,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1522,11 +1657,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1612,7 +1754,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1711,7 +1853,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1837,7 +1979,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1952,11 +2094,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -2015,11 +2164,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -2121,7 +2277,7 @@
                 }
               }
             },
-            "description": "El sector está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "El sector está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "413": {
             "content": {
@@ -2178,11 +2334,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -2271,7 +2434,7 @@
                 }
               }
             },
-            "description": "La reunión o alguno de los ajustes está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La reunión o alguno de los ajustes está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -2321,6 +2484,472 @@
         "summary": "Estado de la API y de la base",
         "tags": [
           "salud"
+        ]
+      }
+    },
+    "/usuarios": {
+      "get": {
+        "description": "Con rol, permiso, estado, tipo de clave y alcance. Nunca trae el hash.",
+        "operationId": "UsuariosController_listar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`CuentaAdministrada[]` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Cuentas de la plataforma",
+        "tags": [
+          "usuarios"
+        ]
+      },
+      "post": {
+        "description": "Con clave temporal, que se devuelve una sola vez; la persona debe cambiarla en su primer ingreso.",
+        "operationId": "UsuariosController_crear",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearCuentaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "`RespuestaCuentaCreada` de @ipss/shared."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Ya existe una cuenta con ese correo."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Crea una cuenta",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/opciones": {
+      "get": {
+        "operationId": "UsuariosController_opciones",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "`OpcionesUsuarios` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Sectores y carreras que se pueden asignar como alcance",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}": {
+      "patch": {
+        "description": "Una lista de alcance reemplaza la anterior completa; el cambio rige en la petición siguiente de esa cuenta.",
+        "operationId": "UsuariosController_cambiar",
+        "parameters": [
+          {
+            "description": "Id de la cuenta.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarCuentaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`CuentaAdministrada` de @ipss/shared, ya actualizada."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaErrorValidacion"
+                }
+              }
+            },
+            "description": "Datos inválidos: un mensaje por campo en `errores`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa cuenta (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Cambia el nombre, el rol o el alcance",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/activacion": {
+      "post": {
+        "operationId": "UsuariosController_activar",
+        "parameters": [
+          {
+            "description": "Id de la cuenta.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cuenta activada."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta es administradora: esta acción sobre ella va solo por línea de comandos. La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa cuenta (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Activa la cuenta",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/desactivacion": {
+      "post": {
+        "description": "Cierra todas sus sesiones al instante.",
+        "operationId": "UsuariosController_desactivar",
+        "parameters": [
+          {
+            "description": "Id de la cuenta.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cuenta desactivada."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta es administradora: esta acción sobre ella va solo por línea de comandos. La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa cuenta (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Desactiva la cuenta",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/restablecimiento-clave": {
+      "post": {
+        "description": "Devuelve una clave temporal nueva, una sola vez; cierra las sesiones y obliga a cambiarla.",
+        "operationId": "UsuariosController_restablecerClave",
+        "parameters": [
+          {
+            "description": "Id de la cuenta.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`RespuestaClaveTemporal` de @ipss/shared."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "Sin sesión, o la sesión venció o se cerró."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "La cuenta es administradora: esta acción sobre ella va solo por línea de comandos. La cuenta no tiene permiso de administración. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaError"
+                }
+              }
+            },
+            "description": "No encontramos esa cuenta (también con un id mal formado)."
+          }
+        },
+        "security": [
+          {
+            "cookieAcceso": []
+          }
+        ],
+        "summary": "Restablece la clave",
+        "tags": [
+          "usuarios"
         ]
       }
     }

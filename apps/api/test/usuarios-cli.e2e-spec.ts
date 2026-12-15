@@ -167,9 +167,49 @@ describe('administración de usuarios por línea de comandos (e2e contra Postgre
     expect(await ejecutar('listar')).toBe(0);
 
     const filaDe = (c: string): string[] => salida.find((l) => l.startsWith(c))?.split(/\s{2,}/) ?? [];
-    expect(salida[0]?.split(/\s{2,}/)).toEqual(['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'CLAVE', 'ALCANCE']);
-    expect(filaDe(correo('temporal'))).toEqual([correo('temporal'), 'Temporal', 'ASEGURAMIENTO_CALIDAD', 'activa', 'temporal', '—']);
-    expect(filaDe(correo('propia'))).toEqual([correo('propia'), 'Propia', 'ASEGURAMIENTO_CALIDAD', 'activa', 'propia', '—']);
+    expect(salida[0]?.split(/\s{2,}/)).toEqual(['CORREO', 'NOMBRE', 'ROL', 'ADMIN', 'ESTADO', 'CLAVE', 'ALCANCE']);
+    expect(filaDe(correo('temporal'))).toEqual([correo('temporal'), 'Temporal', 'ASEGURAMIENTO_CALIDAD', 'no', 'activa', 'temporal', '—']);
+    expect(filaDe(correo('propia'))).toEqual([correo('propia'), 'Propia', 'ASEGURAMIENTO_CALIDAD', 'no', 'activa', 'propia', '—']);
+  });
+
+  it('crear --administrador sin --rol deja una administradora sin rol que entra y solo administra (ADR 0028)', async () => {
+    expect(await ejecutar('crear', '--correo', correo('admin'), '--nombre', 'Admin Prueba', '--administrador')).toBe(0);
+    expect(salida[0]).toBe(`Cuenta creada: ${correo('admin')} (sin rol, administradora).`);
+    const r = await ingresar(correo('admin'), claveDe());
+    expect(r.estado).toBe(200);
+    const yo = await pedir<{ rol: string | null; esAdministrador: boolean }>(ap.url, 'GET', '/api/acceso/yo', { cookies: cookiesDe(sesionDe(r)) });
+    expect(yo.cuerpo).toMatchObject({ rol: null, esAdministrador: true });
+    salida = [];
+    expect(await ejecutar('listar')).toBe(0);
+    expect(salida.find((l) => l.startsWith(correo('admin')))?.split(/\s{2,}/)).toEqual([correo('admin'), 'Admin Prueba', '—', 'sí', 'activa', 'temporal', '—']);
+  });
+
+  it('crear sin --rol ni --administrador es un error de argumentos (2) y no crea nada', async () => {
+    expect(await ejecutar('crear', '--correo', correo('nadie'), '--nombre', 'Nadie')).toBe(2);
+    expect(await fila(correo('nadie'))).toBeUndefined();
+  });
+
+  it('una administradora sin rol no lleva alcance', async () => {
+    expect(await ejecutar('crear', '--correo', correo('admin-alcance'), '--nombre', 'Admin', '--administrador', '--sector', nombreSector)).toBe(1);
+    expect(avisos).toContain('Una cuenta sin rol solo administra cuentas: no lleva --sector ni --carrera.');
+    expect(await fila(correo('admin-alcance'))).toBeUndefined();
+  });
+
+  it('administrador da y quita el permiso a una cuenta con rol', async () => {
+    await ejecutar('crear', '--correo', correo('dir'), '--nombre', 'Directora', '--rol', 'DIRECTOR_CARRERA', '--carrera', nombreCarrera);
+    const adminDe = async () => (await conMigrador((c) => c.query<{ es_administrador: boolean }>('SELECT es_administrador FROM usuario WHERE correo = $1', [correo('dir')]))).rows[0]?.es_administrador;
+    expect(await ejecutar('administrador', '--correo', correo('dir'))).toBe(0);
+    expect(salida).toContain('Permiso de administración otorgado.');
+    expect(await adminDe()).toBe(true);
+    expect(await ejecutar('administrador', '--correo', correo('dir'), '--quitar')).toBe(0);
+    expect(salida).toContain('Permiso de administración quitado.');
+    expect(await adminDe()).toBe(false);
+  });
+
+  it('no se puede quitar la administración a una cuenta sin rol', async () => {
+    await ejecutar('crear', '--correo', correo('solo-admin'), '--nombre', 'Solo Admin', '--administrador');
+    expect(await ejecutar('administrador', '--correo', correo('solo-admin'), '--quitar')).toBe(1);
+    expect(avisos).toContain('Asígnale un rol antes de quitarle la administración.');
   });
 
   it('un correo inexistente es un error de datos (1) y los argumentos incorrectos devuelven 2', async () => {

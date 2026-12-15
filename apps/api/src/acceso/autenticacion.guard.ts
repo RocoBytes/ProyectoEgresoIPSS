@@ -42,7 +42,7 @@ export class AutenticacionGuard implements CanActivate {
     // Así desactivar a alguien, cambiarle el rol o cerrar sesión rigen de inmediato.
     const sesion = await this.prisma.refreshToken.findFirst({
       where: { familia: claims.familia, usuarioId: claims.id, revocadoEn: null, expiraEn: { gt: this.reloj.ahora() } },
-      select: { usuario: { select: { activo: true, rol: true, debeCambiarClave: true } } },
+      select: { usuario: { select: { activo: true, rol: true, esAdministrador: true, debeCambiarClave: true } } },
     });
     if (sesion === null || !sesion.usuario.activo) throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     // Con una clave temporal la cuenta solo ve su perfil y cambia la clave. Se niega por defecto: una ruta
@@ -50,7 +50,7 @@ export class AutenticacionGuard implements CanActivate {
     if (sesion.usuario.debeCambiarClave && this.reflector.getAllAndOverride<boolean | undefined>(CLAVE_ADMITE_CLAVE_TEMPORAL, objetivos) !== true) {
       throw new ForbiddenException(CAMBIO_CLAVE_PENDIENTE);
     }
-    peticion.usuario = { id: claims.id, rol: sesion.usuario.rol };
+    peticion.usuario = { id: claims.id, rol: sesion.usuario.rol, esAdministrador: sesion.usuario.esAdministrador };
     peticion.familiaSesion = claims.familia;
     return true;
   }

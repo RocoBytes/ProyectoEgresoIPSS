@@ -1,6 +1,6 @@
 # 0018. Catálogos y usuarios por línea de comandos
 
-- Estado: Aceptada
+- Estado: Aceptada; reemplazada en parte por ADR 0028 (administración de usuarios desde la aplicación y DELETE sobre las tablas de alcance)
 - Fecha: 2026-11-26
 
 ## Contexto

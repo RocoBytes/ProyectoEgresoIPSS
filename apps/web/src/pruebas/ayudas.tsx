@@ -26,6 +26,7 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Dirección Sectorial',
     alcance: { descripcion: 'Tecnologías e Ingeniería', sectores: [], carreras: [] },
     puedeCrear: true,
+    esAdministrador: false,
     debeCambiarClave: false,
   },
   DIRECTOR_CARRERA: {
@@ -36,6 +37,7 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Dirección de Carrera',
     alcance: { descripcion: 'Ingeniería en Informática', sectores: [], carreras: [] },
     puedeCrear: true,
+    esAdministrador: false,
     debeCambiarClave: false,
   },
   ASEGURAMIENTO_CALIDAD: {
@@ -46,9 +48,26 @@ export const usuarios: Record<Rol, UsuarioActual> = {
     etiquetaRol: 'Aseguramiento de la Calidad',
     alcance: { descripcion: 'Todas las carreras (solo consulta)', sectores: [], carreras: [] },
     puedeCrear: false,
+    esAdministrador: false,
     debeCambiarClave: false,
   },
 };
+
+/** Cuenta que solo administra cuentas: sin rol de trabajo (ADR 0028). */
+export const administradora: UsuarioActual = {
+  id: '4',
+  nombre: 'Ana Admin',
+  correo: 'ana.admin@instituto.example',
+  rol: null,
+  etiquetaRol: null,
+  alcance: { descripcion: 'Sin rol de trabajo', sectores: [], carreras: [] },
+  puedeCrear: false,
+  esAdministrador: true,
+  debeCambiarClave: false,
+};
+
+/** Administradora que además trabaja como directora sectorial. */
+export const administradoraConRol: UsuarioActual = { ...usuarios.DIRECTOR_SECTORIAL, id: '5', esAdministrador: true };
 
 type Manejador = (cuerpo: unknown) => Response | Promise<Response>;
 

@@ -81,14 +81,15 @@ export interface UsuarioPrueba {
   nombre: string;
 }
 
-export async function crearUsuario(rol: RolPrueba, opciones: { activo?: boolean; sectores?: string[]; carreras?: string[] } = {}): Promise<UsuarioPrueba> {
+/** `rol` null solo vale con `administrador: true` (CHECK usuario_rol_o_administrador, ADR 0028). */
+export async function crearUsuario(rol: RolPrueba | null, opciones: { activo?: boolean; sectores?: string[]; carreras?: string[]; administrador?: boolean } = {}): Promise<UsuarioPrueba> {
   const correo = `${randomUUID()}@ejemplo.cl`;
-  const nombre = `Usuario ${rol}`;
+  const nombre = `Usuario ${rol ?? 'sin rol'}`;
   const hash = await hashCompartido();
   return conMigrador(async (c) => {
     const { rows } = await c.query<{ id: string }>(
-      'INSERT INTO usuario (correo, nombre, hash_contrasena, rol, activo) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [correo, nombre, hash, rol, opciones.activo ?? true],
+      'INSERT INTO usuario (correo, nombre, hash_contrasena, rol, activo, es_administrador) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [correo, nombre, hash, rol, opciones.activo ?? true, opciones.administrador ?? false],
     );
     const id = rows[0]?.id;
     if (id === undefined) throw new Error('El INSERT del usuario no devolvió fila');

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { Rol } from '@ipss/shared';
-import { montar, respuestaJson, simularApi, sinContenido, usuarios } from '../pruebas/ayudas';
+import { administradora, montar, respuestaJson, simularApi, sinContenido, usuarios } from '../pruebas/ayudas';
 import { rutasApp } from '../rutas';
 
 afterEach(() => {
@@ -178,5 +178,18 @@ describe('Estructura de la aplicación', () => {
     });
     expect(enrutador.state.location.search).toContain('motivo=expirada');
     expect(enrutador.state.location.search).toContain('volver=%2Fmallas');
+  });
+});
+
+describe('RutaProtegida: cuenta sin rol (ADR 0028)', () => {
+  it('una administradora sin rol que entra a / va a /usuarios', async () => {
+    simularApi({
+      'GET /api/acceso/yo': () => respuestaJson(200, administradora),
+      'GET /api/usuarios': () => respuestaJson(200, []),
+      'GET /api/usuarios/opciones': () => respuestaJson(200, { sectores: [], carreras: [] }),
+    });
+    const { enrutador } = montar(rutasApp, '/');
+    await screen.findByRole('heading', { name: 'Usuarios' });
+    expect(enrutador.state.location.pathname).toBe('/usuarios');
   });
 });

@@ -27,6 +27,6 @@ import { TokensService } from './tokens.service';
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AlcanceService],
+  exports: [AlcanceService, ContrasenasService],
 })
 export class AccesoModule {}

@@ -15,6 +15,19 @@ export const Roles = (...roles: Rol[]): MethodDecorator & ClassDecorator => SetM
  */
 export const Publica = (): MethodDecorator & ClassDecorator => SetMetadata(CLAVE_PUBLICA, true);
 
+export const CLAVE_CON_SESION = 'ipss:con-sesion';
+
+/**
+ * Rutas para cualquier cuenta con sesión, tenga o no rol de trabajo: solo el perfil y el cambio de clave
+ * (ADR 0028). Una administradora sin rol las necesita para entrar; @Roles la rechazaría.
+ */
+export const ConSesion = (): MethodDecorator & ClassDecorator => SetMetadata(CLAVE_CON_SESION, true);
+
+export const CLAVE_SOLO_ADMINISTRADOR = 'ipss:solo-administrador';
+
+/** Rutas de la administración de cuentas: exigen el permiso de administración, no un rol (ADR 0028). */
+export const SoloAdministrador = (): MethodDecorator & ClassDecorator => SetMetadata(CLAVE_SOLO_ADMINISTRADOR, true);
+
 export const CLAVE_ADMITE_CLAVE_TEMPORAL = 'ipss:admite-clave-temporal';
 
 /**

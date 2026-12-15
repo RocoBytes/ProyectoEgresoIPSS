@@ -19,6 +19,7 @@ export type {
   UsuarioActual,
 } from './acceso.js';
 export type { RespuestaCatalogos, RespuestaObjetosCarrera } from './catalogos.js';
+export type { CambiosCuenta, CuentaAdministrada, DatosCuentaNueva, OpcionesUsuarios, RespuestaClaveTemporal, RespuestaCuentaCreada } from './usuarios.js';
 export type { AjusteCreado, NivelImpacto, NuevoAjuste, RespuestaAjusteCreado } from './ajustes.js';
 export type { EvidenciaResumen } from './evidencias.js';
 export type {

@@ -2,10 +2,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { ContrasenasService } from '../acceso/contrasenas.service';
 import { PrismaClient } from '../generated/prisma/client';
 import { describirError } from './errores-cli';
-import { activarUsuario, crearUsuario, desactivarUsuario, listarUsuarios, restablecerClave, type ResumenUsuario } from './administrar-usuarios';
+import { activarUsuario, crearUsuario, desactivarUsuario, fijarAdministrador, listarUsuarios, restablecerClave, type ResumenUsuario } from './administrar-usuarios';
 
 const USO = `Uso:
-  usuarios crear --correo <c> --nombre "<n>" --rol DIRECTOR_SECTORIAL|DIRECTOR_CARRERA|ASEGURAMIENTO_CALIDAD [--sector "<nombre>"]... [--carrera "<nombre>"]...
+  usuarios crear --correo <c> --nombre "<n>" --rol DIRECTOR_SECTORIAL|DIRECTOR_CARRERA|ASEGURAMIENTO_CALIDAD [--sector "<nombre>"]... [--carrera "<nombre>"]... [--administrador]
+  usuarios crear --correo <c> --nombre "<n>" --administrador          (cuenta sin rol que solo administra cuentas)
+  usuarios administrador --correo <c> [--quitar]                      (da o quita el permiso de administración)
   usuarios desactivar --correo <c>
   usuarios activar --correo <c>
   usuarios restablecer-clave --correo <c>
@@ -27,15 +29,26 @@ interface Opciones {
   rol?: string;
   sectores: string[];
   carreras: string[];
+  administrador: boolean;
+  quitar: boolean;
 }
 
 const BANDERAS = ['--correo', '--nombre', '--rol', '--sector', '--carrera'] as const;
+// Banderas sin valor: su sola presencia es el dato.
+const INTERRUPTORES = ['--administrador', '--quitar'] as const;
 
 /** `undefined` si hay una bandera desconocida, sin valor o repetida donde no se permite. */
 function leerOpciones(args: string[]): Opciones | undefined {
-  const opciones: Opciones = { sectores: [], carreras: [] };
+  const opciones: Opciones = { sectores: [], carreras: [], administrador: false, quitar: false };
   for (let i = 0; i < args.length; i += 2) {
     const bandera = args[i];
+    if ((INTERRUPTORES as readonly (string | undefined)[]).includes(bandera)) {
+      const campo = bandera === '--administrador' ? 'administrador' : 'quitar';
+      if (opciones[campo]) return undefined;
+      opciones[campo] = true;
+      i -= 1;
+      continue;
+    }
     const valor = args[i + 1];
     // Un valor que empieza por `--` es otra bandera a la que le faltó su valor, no un dato.
     if (bandera === undefined || valor === undefined || valor.startsWith('--') || !(BANDERAS as readonly string[]).includes(bandera)) return undefined;
@@ -53,8 +66,9 @@ function leerOpciones(args: string[]): Opciones | undefined {
 export function formatearListado(usuarios: readonly ResumenUsuario[]): string[] {
   if (usuarios.length === 0) return ['No hay cuentas.'];
   // CLAVE «temporal»: la entregó un operador y la persona tendrá que cambiarla al ingresar (ADR 0025).
-  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol, u.activo ? 'activa' : 'inactiva', u.debeCambiarClave ? 'temporal' : 'propia', u.alcance.join('; ') || '—']);
-  const encabezado = ['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'CLAVE', 'ALCANCE'];
+  // ADMIN: permiso de administración (ADR 0028); ROL «—» es una cuenta que solo administra.
+  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol ?? '—', u.esAdministrador ? 'sí' : 'no', u.activo ? 'activa' : 'inactiva', u.debeCambiarClave ? 'temporal' : 'propia', u.alcance.join('; ') || '—']);
+  const encabezado = ['CORREO', 'NOMBRE', 'ROL', 'ADMIN', 'ESTADO', 'CLAVE', 'ALCANCE'];
   const anchos = encabezado.map((h, i) => Math.max(h.length, ...filas.map((f) => (f[i] ?? '').length)));
   const linea = (f: string[]): string => f.map((c, i) => c.padEnd(anchos[i] ?? 0)).join('  ').trimEnd();
   return [linea(encabezado), ...filas.map(linea)];
@@ -69,7 +83,8 @@ export async function principal(args: string[], dependencias: Dependencias = {})
   const valido =
     opciones !== undefined &&
     ((comando === 'listar' && resto.length === 0) ||
-      (comando === 'crear' && opciones.correo !== undefined && opciones.nombre !== undefined && opciones.rol !== undefined) ||
+      (comando === 'crear' && opciones.correo !== undefined && opciones.nombre !== undefined && (opciones.rol !== undefined || opciones.administrador) && !opciones.quitar) ||
+      (comando === 'administrador' && opciones.correo !== undefined && resto.length === (opciones.quitar ? 3 : 2)) ||
       (['desactivar', 'activar', 'restablecer-clave'].includes(comando ?? '') && opciones.correo !== undefined && resto.length === 2));
   if (!valido) {
     error(USO);
@@ -86,8 +101,14 @@ export async function principal(args: string[], dependencias: Dependencias = {})
     const correo = opciones.correo ?? '';
     switch (comando ?? '') {
       case 'crear': {
-        const { usuario, claveTemporal } = await crearUsuario(prisma, contrasenas, { correo, nombre: opciones.nombre ?? '', rol: opciones.rol ?? '', sectores: opciones.sectores, carreras: opciones.carreras }, dependencias.generarClave);
-        salida(`Cuenta creada: ${usuario.correo} (${usuario.rol}).`);
+        const { usuario, claveTemporal } = await crearUsuario(
+          prisma,
+          contrasenas,
+          { correo, nombre: opciones.nombre ?? '', rol: opciones.rol ?? null, administrador: opciones.administrador, sectores: opciones.sectores, carreras: opciones.carreras },
+          dependencias.generarClave,
+        );
+        const perfil = [usuario.rol ?? 'sin rol', ...(usuario.esAdministrador ? ['administradora'] : [])].join(', ');
+        salida(`Cuenta creada: ${usuario.correo} (${perfil}).`);
         mostrarClave(salida, error, usuario.correo, claveTemporal);
         break;
       }
@@ -96,6 +117,10 @@ export async function principal(args: string[], dependencias: Dependencias = {})
         salida(`Cuenta desactivada. Sesiones cerradas: ${String(sesionesRevocadas)}.`);
         break;
       }
+      case 'administrador':
+        await fijarAdministrador(prisma, correo, !opciones.quitar);
+        salida(opciones.quitar ? 'Permiso de administración quitado.' : 'Permiso de administración otorgado.');
+        break;
       case 'activar':
         await activarUsuario(prisma, correo);
         salida('Cuenta activada.');

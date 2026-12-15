@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { ContrasenasService } from '../acceso/contrasenas.service';
 import type { PrismaClient } from '../generated/prisma/client';
+import { listaDeAlcanceInvalida } from '../usuarios/reglas-alcance';
 import { ErrorDeUso } from './errores-cli';
 
 export const ROLES = ['DIRECTOR_SECTORIAL', 'DIRECTOR_CARRERA', 'ASEGURAMIENTO_CALIDAD'] as const;
@@ -12,7 +13,10 @@ export class ErrorUsuarios extends ErrorDeUso {}
 export interface DatosUsuarioNuevo {
   correo: string;
   nombre: string;
-  rol: string;
+  /** null solo para una cuenta que solo administra (`administrador`, ADR 0028). */
+  rol: string | null;
+  /** Permiso de administración: ve la pantalla Usuarios (ADR 0028). */
+  administrador?: boolean;
   sectores: readonly string[];
   carreras: readonly string[];
 }
@@ -20,7 +24,8 @@ export interface DatosUsuarioNuevo {
 export interface ResumenUsuario {
   correo: string;
   nombre: string;
-  rol: RolUsuario;
+  rol: RolUsuario | null;
+  esAdministrador: boolean;
   activo: boolean;
   /** La clave la entregó un operador y la persona todavía no la cambia (ADR 0025). */
   debeCambiarClave: boolean;
@@ -28,9 +33,17 @@ export interface ResumenUsuario {
   alcance: string[];
 }
 
+// Los textos nombran las banderas del comando; la regla es la misma que aplica la API.
+const MENSAJE_ALCANCE: Record<RolUsuario | 'SIN_ROL', string> = {
+  DIRECTOR_SECTORIAL: 'Un director sectorial necesita al menos un --sector y no lleva --carrera.',
+  DIRECTOR_CARRERA: 'Un director de carrera necesita al menos una --carrera y no lleva --sector.',
+  ASEGURAMIENTO_CALIDAD: 'Aseguramiento de calidad es un perfil de consulta: no lleva --sector ni --carrera.',
+  SIN_ROL: 'Una cuenta sin rol solo administra cuentas: no lleva --sector ni --carrera.',
+};
+
 const normalizar = (texto: string): string => texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 // Lo mínimo para descartar errores de tipeo; el CHECK de la base solo exige minúsculas y sin espacios en los bordes.
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LARGO_CLAVE_BYTES = 18; // 24 caracteres en base64url
 
 /** Mismo criterio que el CHECK `usuario_correo_normalizado`: sin espacios en los bordes y en minúsculas. */
@@ -75,17 +88,11 @@ export async function crearUsuario(
   const nombre = datos.nombre.trim();
   if (!CORREO.test(correo)) throw new ErrorUsuarios(`El correo «${datos.correo}» no es válido.`);
   if (nombre === '') throw new ErrorUsuarios('Indica el nombre de la persona.');
-  if (!esRol(datos.rol)) throw new ErrorUsuarios(`El rol «${datos.rol}» no es válido. Usa ${ROLES.join(', ')}.`);
+  const administrador = datos.administrador === true;
+  if (datos.rol === null && !administrador) throw new ErrorUsuarios('Indica --rol, o --administrador para una cuenta que solo administra cuentas.');
+  if (datos.rol !== null && !esRol(datos.rol)) throw new ErrorUsuarios(`El rol «${datos.rol}» no es válido. Usa ${ROLES.join(', ')}.`);
   const rol = datos.rol;
-  if (rol === 'DIRECTOR_SECTORIAL' && (datos.sectores.length === 0 || datos.carreras.length > 0)) {
-    throw new ErrorUsuarios('Un director sectorial necesita al menos un --sector y no lleva --carrera.');
-  }
-  if (rol === 'DIRECTOR_CARRERA' && (datos.carreras.length === 0 || datos.sectores.length > 0)) {
-    throw new ErrorUsuarios('Un director de carrera necesita al menos una --carrera y no lleva --sector.');
-  }
-  if (rol === 'ASEGURAMIENTO_CALIDAD' && (datos.sectores.length > 0 || datos.carreras.length > 0)) {
-    throw new ErrorUsuarios('Aseguramiento de calidad es un perfil de consulta: no lleva --sector ni --carrera.');
-  }
+  if (listaDeAlcanceInvalida(rol, datos.sectores.length, datos.carreras.length) !== null) throw new ErrorUsuarios(MENSAJE_ALCANCE[rol ?? 'SIN_ROL']);
   if ((await prisma.usuario.findUnique({ where: { correo }, select: { id: true } })) !== null) {
     throw new ErrorUsuarios(`Ya existe una cuenta con el correo ${correo}.`);
   }
@@ -95,7 +102,7 @@ export async function crearUsuario(
   const claveTemporal = generarClave();
   const hashContrasena = await contrasenas.hashear(claveTemporal);
   await prisma.$transaction(async (tx) => {
-    const { id } = await tx.usuario.create({ data: { correo, nombre, rol, hashContrasena, debeCambiarClave: true }, select: { id: true } });
+    const { id } = await tx.usuario.create({ data: { correo, nombre, rol, esAdministrador: administrador, hashContrasena, debeCambiarClave: true }, select: { id: true } });
     await tx.usuarioSector.createMany({ data: sectorIds.map((sectorId) => ({ usuarioId: id, sectorId })) });
     await tx.usuarioCarrera.createMany({ data: carreraIds.map((carreraId) => ({ usuarioId: id, carreraId })) });
   });
@@ -112,6 +119,19 @@ export async function desactivarUsuario(prisma: PrismaClient, correo: string): P
     const { count } = await tx.refreshToken.updateMany({ where: { usuarioId: cuenta.id, revocadoEn: null }, data: { revocadoEn: new Date() } });
     return { sesionesRevocadas: count };
   });
+}
+
+/**
+ * Da o quita el permiso de administración. Es la única manera de hacerlo: la aplicación no lo ofrece,
+ * para que nadie se suba los permisos desde una pantalla (ADR 0028). El guard relee la cuenta en cada
+ * petición, así que rige de inmediato.
+ */
+export async function fijarAdministrador(prisma: PrismaClient, correo: string, valor: boolean): Promise<void> {
+  const cuenta = await prisma.usuario.findUnique({ where: { correo: normalizarCorreo(correo) }, select: { id: true, rol: true } });
+  if (cuenta === null) throw new ErrorUsuarios(`No existe una cuenta con el correo ${normalizarCorreo(correo)}.`);
+  // Una cuenta sin rol que deja de administrar no tendría ningún uso, y el CHECK de la base lo rechazaría.
+  if (!valor && cuenta.rol === null) throw new ErrorUsuarios('Asígnale un rol antes de quitarle la administración.');
+  await prisma.usuario.update({ where: { id: cuenta.id }, data: { esAdministrador: valor } });
 }
 
 export async function activarUsuario(prisma: PrismaClient, correo: string): Promise<void> {
@@ -149,6 +169,7 @@ export async function listarUsuarios(prisma: PrismaClient, correo?: string): Pro
       correo: true,
       nombre: true,
       rol: true,
+      esAdministrador: true,
       activo: true,
       debeCambiarClave: true,
       sectores: { select: { sector: { select: { nombre: true } } } },
@@ -159,6 +180,7 @@ export async function listarUsuarios(prisma: PrismaClient, correo?: string): Pro
     correo: f.correo,
     nombre: f.nombre,
     rol: f.rol,
+    esAdministrador: f.esAdministrador,
     activo: f.activo,
     debeCambiarClave: f.debeCambiarClave,
     alcance: [...f.sectores.map((s) => s.sector.nombre), ...f.carreras.map((c) => c.carrera.nombre)].sort((a, b) => a.localeCompare(b, 'es')),

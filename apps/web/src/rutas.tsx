@@ -14,6 +14,7 @@ import { PaginaNuevaReunion } from './reuniones/PaginaNuevaReunion';
 import { PaginaReunion } from './reuniones/PaginaReunion';
 import { PaginaReuniones } from './reuniones/PaginaReuniones';
 import { PaginaSalud } from './salud/PaginaSalud';
+import { PaginaUsuarios } from './usuarios/PaginaUsuarios';
 
 const errorElement = <ErrorDeRuta />;
 
@@ -39,6 +40,7 @@ export const rutasApp: RouteObject[] = [
       { path: 'reuniones', element: <PaginaReuniones />, errorElement },
       { path: 'reuniones/nueva', element: <PaginaNuevaReunion />, errorElement },
       { path: 'reuniones/:id', element: <PaginaReunion />, errorElement },
+      { path: 'usuarios', element: <PaginaUsuarios />, errorElement },
       { path: '*', element: <PaginaNoEncontrada />, errorElement },
     ],
   },

@@ -44,6 +44,8 @@ export function RutaProtegida() {
   }
 
   if (sesion.data.debeCambiarClave) return <Navigate to="/cambiar-clave" replace />;
+  // Una cuenta sin rol solo administra cuentas: cualquier otra pantalla le respondería 403 (ADR 0028).
+  if (sesion.data.rol === null && ubicacion.pathname !== '/usuarios') return <Navigate to="/usuarios" replace />;
 
   return (
     <EstructuraApp usuario={sesion.data}>
