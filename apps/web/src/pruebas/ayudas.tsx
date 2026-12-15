@@ -53,6 +53,22 @@ export const usuarios: Record<Rol, UsuarioActual> = {
   },
 };
 
+/** Cuenta que solo administra cuentas: sin rol de trabajo (ADR 0028). */
+export const administradora: UsuarioActual = {
+  id: '4',
+  nombre: 'Ana Admin',
+  correo: 'ana.admin@instituto.example',
+  rol: null,
+  etiquetaRol: null,
+  alcance: { descripcion: 'Sin rol de trabajo', sectores: [], carreras: [] },
+  puedeCrear: false,
+  esAdministrador: true,
+  debeCambiarClave: false,
+};
+
+/** Administradora que además trabaja como directora sectorial. */
+export const administradoraConRol: UsuarioActual = { ...usuarios.DIRECTOR_SECTORIAL, id: '5', esAdministrador: true };
+
 type Manejador = (cuerpo: unknown) => Response | Promise<Response>;
 
 /**

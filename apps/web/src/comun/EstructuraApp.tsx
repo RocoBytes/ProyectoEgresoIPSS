@@ -13,15 +13,23 @@ interface Elemento {
 }
 
 function elementosDe(usuario: UsuarioActual): Elemento[] {
-  return [
-    { ruta: '/', etiqueta: 'Panel', icono: 'panel' },
-    // Aseguramiento de la Calidad solo consulta: no ve el atajo para crear.
-    ...(usuario.puedeCrear ? [{ ruta: '/ajustes/nuevo', etiqueta: 'Nuevo ajuste', icono: 'nueva' } as const] : []),
-    { ruta: '/registros', etiqueta: 'Registros', icono: 'registros' },
-    { ruta: '/reuniones', etiqueta: 'Reuniones', icono: 'reuniones' },
-    { ruta: '/mallas', etiqueta: 'Mallas', icono: 'mallas' },
-  ];
+  // Una cuenta sin rol solo administra cuentas: no ve las secciones de trabajo (ADR 0028).
+  const deTrabajo: Elemento[] =
+    usuario.rol === null
+      ? []
+      : [
+          { ruta: '/', etiqueta: 'Panel', icono: 'panel' },
+          // Aseguramiento de la Calidad solo consulta: no ve el atajo para crear.
+          ...(usuario.puedeCrear ? [{ ruta: '/ajustes/nuevo', etiqueta: 'Nuevo ajuste', icono: 'nueva' } as const] : []),
+          { ruta: '/registros', etiqueta: 'Registros', icono: 'registros' },
+          { ruta: '/reuniones', etiqueta: 'Reuniones', icono: 'reuniones' },
+          { ruta: '/mallas', etiqueta: 'Mallas', icono: 'mallas' },
+        ];
+  return [...deTrabajo, ...(usuario.esAdministrador ? [{ ruta: '/usuarios', etiqueta: 'Usuarios', icono: 'usuarios' } as const] : [])];
 }
+
+/** Lo que se muestra como perfil: el rol de trabajo o, sin él, la administración. */
+const perfilDe = (usuario: UsuarioActual): string => usuario.etiquetaRol ?? 'Administradora';
 
 function iniciales(nombre: string): string {
   return nombre
@@ -87,7 +95,7 @@ function MenuUsuario({ usuario, alCerrarSesion }: { usuario: UsuarioActual; alCe
         </span>
         <span className="grid leading-tight max-[900px]:hidden">
           <b className="text-[13px] text-navy">{usuario.nombre}</b>
-          <span className="text-[11.5px] text-texto-2">{usuario.etiquetaRol}</span>
+          <span className="text-[11.5px] text-texto-2">{perfilDe(usuario)}</span>
         </span>
         <Icono nombre="abajo" className="max-[900px]:hidden" />
       </button>
@@ -107,7 +115,7 @@ function MenuUsuario({ usuario, alCerrarSesion }: { usuario: UsuarioActual; alCe
               <span className="text-[12.5px] text-texto-2">{usuario.correo}</span>
             </dd>
             <dt className="text-xs font-semibold text-texto-2">Perfil</dt>
-            <dd className="mb-2 [overflow-wrap:anywhere]">{usuario.etiquetaRol}</dd>
+            <dd className="mb-2 [overflow-wrap:anywhere]">{perfilDe(usuario)}</dd>
             <dt className="text-xs font-semibold text-texto-2">Alcance</dt>
             <dd className="[overflow-wrap:anywhere]">{usuario.alcance.descripcion}</dd>
           </dl>
