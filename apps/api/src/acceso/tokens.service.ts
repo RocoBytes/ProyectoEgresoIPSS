@@ -14,7 +14,7 @@ export const DURACION_ACCESO_SEGUNDOS = 15 * 60;
 const bytesAleatorios = promisify(randomBytes);
 
 /** Lo que el JWT afirma: quién es y a qué sesión (familia de refresh tokens) pertenece. */
-export interface ClaimsAcceso extends UsuarioAutenticado {
+export interface ClaimsAcceso extends Pick<UsuarioAutenticado, 'id' | 'rol'> {
   familia: string;
 }
 
@@ -42,7 +42,7 @@ export class TokensService {
    * `tope` es el fin absoluto de la sesión (8 h): el JWT nunca vive más allá, aunque falten
    * menos de 15 minutos. Devuelve también los segundos de vida, que usa la cookie.
    */
-  async emitirAcceso(usuario: UsuarioAutenticado, familia: string, tope: Date): Promise<{ jwt: string; segundos: number }> {
+  async emitirAcceso(usuario: Pick<UsuarioAutenticado, 'id' | 'rol'>, familia: string, tope: Date): Promise<{ jwt: string; segundos: number }> {
     const ahora = this.reloj.ahora();
     const emitidoEn = Math.floor(ahora.getTime() / 1000);
     const segundos = Math.max(0, Math.min(DURACION_ACCESO_SEGUNDOS, Math.floor((tope.getTime() - ahora.getTime()) / 1000)));
@@ -71,7 +71,8 @@ export class TokensService {
       const rol = payload['rol'];
       const esRol = (valor: unknown): valor is Rol => Object.values(Rol).some((r) => r === valor);
       const sid = payload['sid'];
-      if (typeof payload.sub !== 'string' || !esRol(rol) || typeof sid !== 'string') return null;
+      // `rol` null es una cuenta que solo administra (ADR 0028); que falte o traiga otra cosa sigue siendo inválido.
+      if (typeof payload.sub !== 'string' || !(rol === null || esRol(rol)) || typeof sid !== 'string') return null;
       return { id: payload.sub, rol, familia: sid };
     } catch {
       return null;

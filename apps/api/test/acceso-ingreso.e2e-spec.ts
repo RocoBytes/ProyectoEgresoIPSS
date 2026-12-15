@@ -95,6 +95,7 @@ describe('POST /api/acceso/ingresar (e2e contra PostgreSQL real)', () => {
         etiquetaRol: 'Dirección de Carrera',
         alcance: { descripcion: nombreCarrera, sectores: [], carreras: [{ id: carrera, nombre: nombreCarrera }] },
         puedeCrear: true,
+        esAdministrador: false,
         debeCambiarClave: false,
       } satisfies UsuarioActual);
 

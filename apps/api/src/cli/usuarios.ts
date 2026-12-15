@@ -53,7 +53,7 @@ function leerOpciones(args: string[]): Opciones | undefined {
 export function formatearListado(usuarios: readonly ResumenUsuario[]): string[] {
   if (usuarios.length === 0) return ['No hay cuentas.'];
   // CLAVE «temporal»: la entregó un operador y la persona tendrá que cambiarla al ingresar (ADR 0025).
-  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol, u.activo ? 'activa' : 'inactiva', u.debeCambiarClave ? 'temporal' : 'propia', u.alcance.join('; ') || '—']);
+  const filas = usuarios.map((u) => [u.correo, u.nombre, u.rol ?? '—', u.activo ? 'activa' : 'inactiva', u.debeCambiarClave ? 'temporal' : 'propia', u.alcance.join('; ') || '—']);
   const encabezado = ['CORREO', 'NOMBRE', 'ROL', 'ESTADO', 'CLAVE', 'ALCANCE'];
   const anchos = encabezado.map((h, i) => Math.max(h.length, ...filas.map((f) => (f[i] ?? '').length)));
   const linea = (f: string[]): string => f.map((c, i) => c.padEnd(anchos[i] ?? 0)).join('  ').trimEnd();

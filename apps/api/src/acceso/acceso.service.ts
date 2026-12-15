@@ -224,21 +224,26 @@ export class AccesoService {
 
   /** Null si el usuario no existe o está inactivo. */
   async perfil(usuarioId: string): Promise<UsuarioActual | null> {
-    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { id: true, nombre: true, correo: true, rol: true, activo: true, debeCambiarClave: true } });
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { id: true, nombre: true, correo: true, rol: true, esAdministrador: true, activo: true, debeCambiarClave: true },
+    });
     if (usuario === null || !usuario.activo) return null;
     return {
       id: usuario.id,
       nombre: usuario.nombre,
       correo: usuario.correo,
       rol: usuario.rol,
-      etiquetaRol: ETIQUETAS_ROL[usuario.rol],
+      etiquetaRol: usuario.rol === null ? null : ETIQUETAS_ROL[usuario.rol],
       alcance: await this.alcance.alcanceDe({ id: usuario.id, rol: usuario.rol }),
-      puedeCrear: usuario.rol !== 'ASEGURAMIENTO_CALIDAD',
+      // Sin rol no hay alcance donde crear: la cuenta solo administra cuentas (ADR 0028).
+      puedeCrear: usuario.rol !== null && usuario.rol !== 'ASEGURAMIENTO_CALIDAD',
+      esAdministrador: usuario.esAdministrador,
       debeCambiarClave: usuario.debeCambiarClave,
     };
   }
 
-  private async abrirSesion(usuario: UsuarioAutenticado, ahora: Date): Promise<CredencialesDeSesion> {
+  private async abrirSesion(usuario: Pick<UsuarioAutenticado, 'id' | 'rol'>, ahora: Date): Promise<CredencialesDeSesion> {
     const refresh = await this.tokens.generarRefresh();
     const expiraEn = expiracion(ahora, ahora);
     const familia = randomUUID();

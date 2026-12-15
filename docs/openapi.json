@@ -739,7 +739,7 @@
                 }
               }
             },
-            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -775,11 +775,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -836,11 +843,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -928,11 +942,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1008,11 +1029,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1114,7 +1142,7 @@
                 }
               }
             },
-            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1273,11 +1301,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1313,11 +1348,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1471,11 +1513,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -1522,11 +1571,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1612,7 +1668,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1711,7 +1767,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1837,7 +1893,7 @@
                 }
               }
             },
-            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La carrera del registro está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -1952,11 +2008,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -2015,11 +2078,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           }
         },
         "security": [
@@ -2121,7 +2191,7 @@
                 }
               }
             },
-            "description": "El sector está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "El sector está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "413": {
             "content": {
@@ -2178,11 +2248,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RespuestaError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RespuestaCambioClavePendiente"
+                    }
+                  ]
                 }
               }
             },
-            "description": "La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La cuenta no tiene rol de trabajo: solo administra cuentas. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {
@@ -2271,7 +2348,7 @@
                 }
               }
             },
-            "description": "La reunión o alguno de los ajustes está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA). La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
+            "description": "La reunión o alguno de los ajustes está fuera del alcance del usuario. El rol no tiene permiso para esta acción (admite: DIRECTOR_SECTORIAL, DIRECTOR_CARRERA); una cuenta sin rol tampoco. La cuenta debe cambiar su contraseña temporal (`codigo`: CAMBIO_DE_CLAVE_PENDIENTE)."
           },
           "404": {
             "content": {

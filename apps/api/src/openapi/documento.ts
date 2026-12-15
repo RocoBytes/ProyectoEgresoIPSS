@@ -6,7 +6,7 @@ import { MetadataScanner, ModulesContainer, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, getSchemaPath, SwaggerModule, type OpenAPIObject, type OperationObject, type ReferenceObject, type ResponseObject, type SchemaObject } from '@nestjs/swagger';
 import { COOKIE_ACCESO } from '../acceso/cookies';
-import { CLAVE_ADMITE_CLAVE_TEMPORAL, CLAVE_PUBLICA, CLAVE_ROLES, TODOS_LOS_ROLES } from '../acceso/roles';
+import { CLAVE_ADMITE_CLAVE_TEMPORAL, CLAVE_CON_SESION, CLAVE_PUBLICA, CLAVE_ROLES, CLAVE_SOLO_ADMINISTRADOR, TODOS_LOS_ROLES } from '../acceso/roles';
 import { DURACION_ACCESO_SEGUNDOS } from '../acceso/tokens.service';
 import { configurarApp } from '../app';
 import { AppModule } from '../app.module';
@@ -25,6 +25,10 @@ const METODOS_HTTP = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'
 
 interface Acceso {
   publica: boolean;
+  /** Cualquier cuenta con sesión, con o sin rol (ADR 0028). */
+  conSesion: boolean;
+  /** Solo cuentas con permiso de administración (ADR 0028). */
+  soloAdministrador: boolean;
   roles: readonly Rol[];
   admiteClaveTemporal: boolean;
 }
@@ -56,6 +60,8 @@ function accesoPorOperacion(app: INestApplication): Map<string, Acceso> {
         const roles = leer(CLAVE_ROLES);
         accesos.set(`${controlador.name}_${handler}`, {
           publica: leer(CLAVE_PUBLICA) === true,
+          conSesion: leer(CLAVE_CON_SESION) === true,
+          soloAdministrador: leer(CLAVE_SOLO_ADMINISTRADOR) === true,
           roles: Array.isArray(roles) ? (roles as Rol[]) : [],
           admiteClaveTemporal: leer(CLAVE_ADMITE_CLAVE_TEMPORAL) === true,
         });
@@ -101,8 +107,16 @@ function completarOperacion(operacion: OperationObject, acceso: Acceso): void {
 
   const motivos: string[] = [];
   const esquemas: Esquema[] = [];
-  if (!TODOS_LOS_ROLES.every((rol) => acceso.roles.includes(rol))) {
-    motivos.push(`El rol no tiene permiso para esta acción (admite: ${acceso.roles.join(', ')}).`);
+  if (acceso.soloAdministrador) {
+    motivos.push('La cuenta no tiene permiso de administración.');
+    esquemas.push(ref(RespuestaErrorDoc));
+  } else if (!acceso.conSesion) {
+    // Una ruta con @Roles rechaza también a la cuenta sin rol, que solo administra cuentas.
+    motivos.push(
+      TODOS_LOS_ROLES.every((rol) => acceso.roles.includes(rol))
+        ? 'La cuenta no tiene rol de trabajo: solo administra cuentas.'
+        : `El rol no tiene permiso para esta acción (admite: ${acceso.roles.join(', ')}); una cuenta sin rol tampoco.`,
+    );
     esquemas.push(ref(RespuestaErrorDoc));
   }
   if (!acceso.admiteClaveTemporal) {

@@ -25,11 +25,14 @@ export interface UsuarioActual {
   id: string;
   nombre: string;
   correo: string;
-  rol: Rol;
-  etiquetaRol: string;
+  /** Rol de trabajo; null en una cuenta que solo administra cuentas (ADR 0028). */
+  rol: Rol | null;
+  etiquetaRol: string | null;
   alcance: Alcance;
-  /** Falso para Aseguramiento de la Calidad: el botón «Nueva sesión» no se muestra. */
+  /** Falso para Aseguramiento de la Calidad y para una cuenta sin rol: el botón «Nueva sesión» no se muestra. */
   puedeCrear: boolean;
+  /** Ve la pantalla Usuarios y administra cuentas. Es un permiso aparte del rol (ADR 0028). */
+  esAdministrador: boolean;
   /**
    * La contraseña la entregó un operador (cuenta nueva o clave restablecida): hasta cambiarla, la API
    * responde 403 `CAMBIO_DE_CLAVE_PENDIENTE` a todo salvo /yo y /cambiar-clave (ADR 0025).

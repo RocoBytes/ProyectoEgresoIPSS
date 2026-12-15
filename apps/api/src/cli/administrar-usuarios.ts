@@ -20,7 +20,7 @@ export interface DatosUsuarioNuevo {
 export interface ResumenUsuario {
   correo: string;
   nombre: string;
-  rol: RolUsuario;
+  rol: RolUsuario | null;
   activo: boolean;
   /** La clave la entregó un operador y la persona todavía no la cambia (ADR 0025). */
   debeCambiarClave: boolean;

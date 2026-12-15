@@ -2,10 +2,15 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { Rol } from '../generated/prisma/enums';
 
-/** Identidad verificada del JWT; no consulta la base, así que un cambio de rol rige al renovar. */
+/**
+ * Identidad de la petición. El AutenticacionGuard la arma con la cuenta que lee de la base en cada
+ * petición, así un cambio de rol o del permiso de administración rige desde la petición siguiente.
+ */
 export interface UsuarioAutenticado {
   id: string;
-  rol: Rol;
+  /** Rol de trabajo; null en una cuenta que solo administra cuentas (ADR 0028). */
+  rol: Rol | null;
+  esAdministrador: boolean;
 }
 
 declare module 'express-serve-static-core' {
