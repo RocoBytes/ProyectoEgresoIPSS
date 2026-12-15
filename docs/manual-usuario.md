@@ -1,6 +1,6 @@
 # Manual de uso
 
-Plataforma de validación del perfil de egreso · versión 1.3.0
+Plataforma de validación del perfil de egreso · versión 1.3.1
 
 Esta guía explica, paso a paso y con imágenes, cómo usar la plataforma. Sirve para todas las personas que la usan: directores sectoriales, directores de carrera, Aseguramiento de la Calidad y administradoras de cuentas.
 

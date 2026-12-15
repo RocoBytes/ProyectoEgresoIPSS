@@ -1,8 +1,42 @@
 # Instalación en Azure
 
-Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.3.0`. Quien la usa día a día tiene su propia guía: [`manual-usuario.md`](manual-usuario.md). Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
+Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.3.1`. Quien la usa día a día tiene su propia guía: [`manual-usuario.md`](manual-usuario.md). Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
 
-> **Estado de este manual.** Los pasos se contrastaron con la documentación oficial vigente al 13-12-2026, y el `infra/` de `v1.2.1` se validó con `docker compose config`; el de `v1.3.0` es idéntico. **Los autores no ejecutaron el manual de punta a punta en Azure.** Antes de instalar en producción conviene hacer una prueba en seco en una suscripción de pruebas o en un grupo de recursos aparte, y borrarlo al terminar con `az group delete --name <GRUPO>`.
+> **Estado de este manual.** Los pasos se contrastaron con la documentación oficial vigente al 13-12-2026, y el `infra/` de `v1.2.1` se validó con `docker compose config`; el de `v1.3.1` es idéntico. **Los autores no ejecutaron el manual de punta a punta en Azure.** Antes de instalar en producción conviene hacer una prueba en seco en una suscripción de pruebas o en un grupo de recursos aparte, y borrarlo al terminar con `az group delete --name <GRUPO>`.
+
+## Pasos de un vistazo
+
+La instalación tiene diez etapas. Con las seis primeras la plataforma queda funcionando. La 7 y la 8 la dejan económica y con respaldos fuera del servidor. La 9 y la 10 son para el día a día.
+
+1. [**Resumen y costos**](#1-resumen-y-costos): qué se instala y cuánto cuesta al mes.
+2. [**Requisitos**](#2-requisitos): suscripción y permisos, dominio, IP fija de TI y herramientas.
+3. [**Recursos en Azure**](#3-recursos-en-azure), en Cloud Shell:
+   1. Crear el grupo de recursos.
+   2. Crear la máquina virtual.
+   3. Abrir los puertos 80 y 443, y el 22 solo para la IP de TI.
+   4. Obtener la IP pública y probar SSH.
+4. [**DNS**](#4-dns): apuntar el dominio a la IP de la VM y comprobarlo.
+5. [**Preparar la VM**](#5-preparar-la-vm), por SSH: actualizar el sistema e instalar Docker Engine y Compose.
+6. [**Instalar la plataforma**](#6-instalar-la-plataforma), por SSH:
+   1. Descargar `infra/` de la versión `v1.3.1`.
+   2. Generar el archivo de variables con sus claves.
+   3. Levantar los servicios y verificar que respondan.
+   4. Cargar los catálogos: sectores, carreras y asignaturas.
+   5. Crear las cuentas y la primera administradora.
+7. [**Horario de encendido**](#7-horario-de-encendido):
+   1. Programar el apagado automático a las 20:00.
+   2. Programar el encendido automático a las 08:00, de lunes a viernes.
+   3. Probar el encendido y verificar el primero programado.
+   4. Encender o apagar fuera de horario cuando haga falta.
+8. [**Respaldos fuera del servidor**](#8-respaldos-fuera-del-servidor):
+   1. Crear la cuenta de almacenamiento y el contenedor.
+   2. Crear la regla que borra los respaldos a los 90 días.
+   3. Dar a la VM una identidad administrada con permiso sobre el contenedor.
+   4. Instalar AzCopy en la VM.
+   5. Instalar el script de subida y su temporizador, de lunes a viernes a las 19:50.
+   6. Hacer la primera subida y verificarla.
+9. [**Operación**](#9-operación): actualizar a una versión nueva, restaurar un respaldo, ver registros y configurar la alerta de presupuesto.
+10. [**Problemas frecuentes**](#10-problemas-frecuentes): síntomas habituales y cómo resolverlos.
 
 ## Cómo leer este manual
 
@@ -262,15 +296,15 @@ Referencias: [instalar Docker Engine en Ubuntu](https://docs.docker.com/engine/i
 
 ## 6. Instalar la plataforma
 
-Este paso descarga `infra/` de `v1.3.0`, genera los secretos en la propia VM y levanta los servicios. Las imágenes `ghcr.io/rocobytes/ipss-api:v1.3.0` e `ipss-web:v1.3.0` son públicas en GHCR.
+Este paso descarga `infra/` de `v1.3.1`, genera los secretos en la propia VM y levanta los servicios. Las imágenes `ghcr.io/rocobytes/ipss-api:v1.3.1` e `ipss-web:v1.3.1` son públicas en GHCR.
 
-### 6.1 Descargar `infra/` de la versión `v1.3.0`
+### 6.1 Descargar `infra/` de la versión `v1.3.1`
 
 ```sh
 umask                    # debe decir 0002 o 0022
 mkdir -p ~/ipss && cd ~/ipss
-curl -fsSL https://github.com/RocoBytes/ProyectoEgresoIPSS/archive/refs/tags/v1.3.0.tar.gz \
-  | tar -xzf - --strip-components=1 ProyectoEgresoIPSS-1.3.0/infra
+curl -fsSL https://github.com/RocoBytes/ProyectoEgresoIPSS/archive/refs/tags/v1.3.1.tar.gz \
+  | tar -xzf - --strip-components=1 ProyectoEgresoIPSS-1.3.1/infra
 ls -l infra infra/respaldo
 ```
 
@@ -286,7 +320,7 @@ install -m 600 /dev/null .env
 cat >> .env <<EOF
 DOMINIO=<DOMINIO>
 GHCR_ORG=rocobytes
-VERSION=v1.3.0
+VERSION=v1.3.1
 CLAVE_BD_SUPERUSUARIO=$(openssl rand -hex 24)
 CLAVE_BD_MIGRADOR=$(openssl rand -hex 24)
 CLAVE_BD_API=$(openssl rand -hex 24)
@@ -750,7 +784,7 @@ Siempre con un respaldo previo y con una copia de la configuración actual. Hace
    sudo systemctl start subir-respaldos.service
    ```
 
-2. Copia de la configuración actual, con su `.env`. `<VERSION_ACTUAL>` es la que figura en `VERSION`; hoy, `v1.3.0`.
+2. Copia de la configuración actual, con su `.env`. `<VERSION_ACTUAL>` es la que figura en `VERSION`; hoy, `v1.3.1`.
 
    ```sh
    cd ~/ipss && cp -a infra infra-<VERSION_ACTUAL>
