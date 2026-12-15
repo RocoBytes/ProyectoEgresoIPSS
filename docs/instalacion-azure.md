@@ -34,17 +34,17 @@ Este paso explica qué se instala y cuánto cuesta al mes.
         v
  +---------------------- Azure, Chile Central, grupo <GRUPO> ----------------------+
  |  IP pública estática --> grupo de seguridad de red (80 y 443; 22 solo IP de TI) |
- |        |                                                                       |
- |        v                                                                       |
- |  VM Ubuntu 24.04, Standard_B2ls_v2 (2 vCPU, 4 GiB), disco Standard SSD 32 GiB  |
- |    Docker Compose: proxy (Caddy) -> web y api -> bd (PostgreSQL 16)            |
+ |        |                                                                        |
+ |        v                                                                        |
+ |  VM Ubuntu 24.04, Standard_B2ls_v2 (2 vCPU, 4 GiB), disco Standard SSD 32 GiB   |
+ |    Docker Compose: proxy (Caddy) -> web y api -> bd (PostgreSQL 16)             |
  |                    respaldo, cada día a las 19:30, al volumen «respaldos»       |
- |    temporizador 19:50, lunes a viernes: azcopy con identidad administrada ---+ |
- |                                                                             | |
- |  Cuenta de almacenamiento, capa Cool, contenedor «respaldos» (90 días)  <---+ |
- |  Logic App «la-encendido-ipss»: enciende la VM a las 08:00, lunes a viernes  |
- |  Apagado automático de la VM: 20:00, todos los días                          |
- +-------------------------------------------------------------------------------+
+ |    temporizador 19:50, lunes a viernes: azcopy con identidad administrada ---+  |
+ |                                                                              |  |
+ |  Cuenta de almacenamiento, capa Cool, contenedor «respaldos» (90 días)   <---+  |
+ |  Logic App «la-encendido-ipss»: enciende la VM a las 08:00, lunes a viernes     |
+ |  Apagado automático de la VM: 20:00, todos los días                             |
+ +---------------------------------------------------------------------------------+
 ```
 
 - La plataforma corre completa en una sola VM con Docker Compose, en modo autónomo (sin Traefik). Caddy obtiene y renueva solo el certificado HTTPS.
