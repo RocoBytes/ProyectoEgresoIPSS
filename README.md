@@ -1,6 +1,6 @@
 # Plataforma de validación del perfil de egreso
 
-Aplicación web interna del IPSS orientada a centralizar el registro de sesiones de retroalimentación curricular y los ajustes acordados para cada carrera. Permite mantener la trazabilidad de los registros y consultar indicadores relacionados con las modificaciones curriculares.
+Aplicación web interna del IPSS orientada a centralizar el registro de reuniones de retroalimentación curricular y los ajustes acordados para cada carrera. Permite mantener la trazabilidad de los registros y consultar indicadores relacionados con las modificaciones curriculares.
 
 **Stack:** monorepo npm; API NestJS 11 + Prisma 7 + PostgreSQL 16; web React 19 + Vite + Tailwind; Docker Compose con Caddy.
 
@@ -34,6 +34,7 @@ El contrato de la API está en [`docs/openapi.json`](docs/openapi.json) (OpenAPI
 - [Instalación en el servidor](docs/instalacion.md)
 - [Instalación en Azure](docs/instalacion-azure.md): VM en Chile Central con horario de encendido y respaldos en Blob Storage
 - [Contexto del proyecto](docs/contexto-proyecto.md)
+- [Arquitectura](docs/arquitectura.md): diagramas de contexto, contenedores, módulos, modelo de datos, flujos y despliegue
 - [Decisiones de arquitectura](docs/adr/)
 - [Contrato de la API (OpenAPI)](docs/openapi.json)
 - [Guía para quien programa (`CLAUDE.md`)](CLAUDE.md)
