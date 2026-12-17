@@ -9,7 +9,7 @@
 El manual de Azure apagaba la VM a las 20:00 con el apagado automático (*Auto-shutdown*), que crea un recurso `Microsoft.DevTestLab/schedules`. En la prueba del 17-12-2026 ([`prueba-azure.md`](../prueba-azure.md)) ese recurso falló de dos maneras:
 
 - En New Zealand North, Azure respondió `LocationNotAvailableForResourceType`.
-- En otra región respondió `InvalidScheduleLocation: The schedule should be created in location newzealandnorth`: tiene que estar en la región de la VM.
+- Al crearlo en Canada Central para la misma VM, respondió `InvalidScheduleLocation: The schedule should be created in location newzealandnorth`: tiene que estar en la región de la VM.
 
 Según los metadatos del proveedor, ese tipo de recurso tampoco existe en Chile Central, la región de la instalación. El encendido ya usaba una Logic App, y `Microsoft.Logic/workflows` sí existe en Chile Central.
 
@@ -28,6 +28,6 @@ Según los metadatos del proveedor, ese tipo de recurso tampoco existe en Chile 
 ## Consecuencias
 
 - El horario funciona igual en cualquier región que tenga Logic Apps.
-- Se pierde el correo de aviso que el apagado automático mandaba 30 minutos antes.
+- Se pierde el aviso opcional por correo que *Auto-shutdown* manda 30 minutos antes del apagado.
 - Para trabajar hasta tarde hay que deshabilitar la Logic App de apagado. Una Logic App deshabilitada no recupera las ejecuciones perdidas, así que al terminar hay que apagar la VM a mano y volver a habilitarla.
-- Las dos Logic Apps suman unas 74 ejecuciones al mes, dentro de las 4.000 acciones gratuitas.
+- Las dos Logic Apps suman unas 52 ejecuciones al mes, del orden de 100 operaciones medidas, muy por debajo de las 4.000 gratuitas.
