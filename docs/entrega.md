@@ -156,7 +156,7 @@ Corridas locales del 13-12-2026 (hora de Santiago), en un Apple M5 Max con Docke
 | Respaldos sin cifrar, en el mismo servidor y sin avisos | No protegen contra la pérdida del equipo. Contienen hashes de contraseña. Una falla solo se ve como *unhealthy* en `docker compose ps`. | ADR 0019 |
 | 5 avisos moderados de `npm audit` | Están en `glob` ≤ 14.0.5, `archiver`, `archiver-utils` y `zip-stream`, todos dentro de `exceljs`. Corregirlos exige `glob` 15, que rompe a sus consumidores CJS. La CI solo bloquea los altos y críticos. | `.github/workflows/ci.yml` |
 | 9 alertas de Dependabot descartadas el 17-12-2026 | Eran 1 crítica, 3 altas y 5 medias, y ninguna afecta a la aplicación en producción. Cinco estaban en `docs/validacion-stack/api/package-lock.json`, la evidencia de la validación del 11-11-2026, que nada instala; la aplicación ya usa `cross-spawn` 7.1.2 y `unzipper` 0.12.5, las versiones corregidas. Una es el `glob` de `exceljs` de la fila anterior: `exceljs` nunca llama a la función vulnerable. Tres son de herramientas de desarrollo (Jest, ts-jest y ESLint), que no van en la imagen de la API. Cada una se descartó en GitHub con su motivo. Una alerta descartada no se reabre sola: hay que revisar las de desarrollo al actualizar Jest o ts-jest. | Pestaña *Security* de GitHub; `apps/api/Dockerfile:35` |
-| Un alcance no se puede quitar | `ipss_api` no tiene DELETE sobre `usuario_sector` ni `usuario_carrera`, y el correo es único. Un alcance mal cargado se corrige solo con una decisión del dueño. | ADR 0002, 0018 |
+| No queda historial de los alcances | Desde el ADR 0028, una administradora quita o cambia alcances desde la aplicación: `ipss_api` tiene DELETE solo sobre `usuario_sector` y `usuario_carrera`. Lo quitado no deja rastro; lo que hace cada persona sigue en el historial de cada registro. | ADR 0028 |
 | El `readTimeout` de 60 s de Traefik | Un envío de 100 MB exige más de unos 13 Mbps de subida. Es configuración compartida del servidor. | ADR 0023 |
 
 ### Contrato y datos
@@ -177,7 +177,7 @@ Vienen de `contexto-proyecto.md`, «Decisiones abiertas». Mientras no se resuel
 
 | N.º | Pregunta | Supuesto con el que se construyó | Estado |
 | --- | --- | --- | --- |
-| 2 | Alcance de cada perfil | La tabla de permisos de `contexto-proyecto.md`, con `usuario_sector` y `usuario_carrera` (ADR 0002). Falta además decidir si un alcance se puede quitar. | **Espera al cliente** |
+| 2 | Alcance de cada perfil | La tabla de permisos de `contexto-proyecto.md`, con `usuario_sector` y `usuario_carrera` (ADR 0002). Quitar un alcance ya se resolvió: lo hace una administradora desde la aplicación (ADR 0028). | **Espera al cliente** |
 | 3 | Registro fuera del alcance: 403 o 404 | Todos leen todo; modificar fuera del alcance devuelve 403. | **Espera al cliente** |
 | 7 | Término visible | «Ajuste» en el panel y en el alta; «registro» en el listado y el detalle. | **Espera al cliente** |
 | 6 | Año del correlativo frente al año del panel | El correlativo usa el año de ingreso y el panel el de la fecha de solicitud. | Supuesto vigente; confirmar |
