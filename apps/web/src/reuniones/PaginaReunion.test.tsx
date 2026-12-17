@@ -159,6 +159,8 @@ describe('PaginaReunion', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Vincular ajustes' }));
     expect(await screen.findByRole('heading', { name: 'Vincular ajustes' })).toBeTruthy();
+    // El diálogo de vínculo es más ancho que un formulario corto: así la tabla de candidatos entra completa.
+    expect(screen.getByRole('dialog').className).toContain('760px');
 
     // Lo ya vinculado llega marcado; se agrega un segundo ajuste.
     expect((await screen.findByLabelText<HTMLInputElement>('Vincular el ajuste IPSS-2026-0007')).checked).toBe(true);
