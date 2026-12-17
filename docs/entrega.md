@@ -37,7 +37,7 @@ Para `npm run e2e` y `npm run test:rendimiento` hay que instalar Chromium una ve
 
 ## Instalación y despliegue
 
-La guía completa para TI está en [`instalacion.md`](instalacion.md). En el servidor solo se necesitan Docker Engine y Compose v2; no hace falta Node. Para Azure hay un manual aparte, [`instalacion-azure.md`](instalacion-azure.md): VM en Chile Central, encendida de lunes a viernes de 08:00 a 20:00, con respaldos copiados a Blob Storage. Ese manual no se ejecutó de punta a punta en Azure, y recomienda una prueba en seco antes de producción.
+La guía completa para TI está en [`instalacion.md`](instalacion.md). En el servidor solo se necesitan Docker Engine y Compose v2; no hace falta Node. Para Azure hay un manual aparte, [`instalacion-azure.md`](instalacion-azure.md): VM en Chile Central, encendida de lunes a viernes de 08:00 a 20:00, con respaldos copiados a Blob Storage. Ese manual se probó de punta a punta en Azure el 17-12-2026, con una suscripción Azure for Students. Esa suscripción no permite Chile Central, así que la prueba se hizo en New Zealand North. El informe, con la evidencia y lo que quedó sin probar, está en [`prueba-azure.md`](prueba-azure.md).
 
 | Paso | Qué hacer | Referencia |
 | --- | --- | --- |
