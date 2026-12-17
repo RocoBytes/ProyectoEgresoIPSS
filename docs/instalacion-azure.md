@@ -2,14 +2,18 @@
 
 Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.3.1`. Quien la usa día a día tiene su propia guía: [`manual-usuario.md`](manual-usuario.md). Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
 
-> **Estado de este manual.** Los pasos se contrastaron con la documentación oficial vigente al 13-12-2026, y el `infra/` de `v1.2.1` se validó con `docker compose config`; el de `v1.3.1` es idéntico. **Los autores no ejecutaron el manual de punta a punta en Azure.** Antes de instalar en producción conviene hacer una prueba en seco en una suscripción de pruebas o en un grupo de recursos aparte, y borrarlo al terminar con `az group delete --name <GRUPO>`.
+> **Estado de este manual: probado en Azure.** El 17-12-2026 se levantó y se probó en Azure, desde la creación de los recursos hasta la restauración de un respaldo desde Blob Storage, con los servicios oficiales de Azure: máquina virtual, IP pública, grupo de seguridad de red, cuenta de almacenamiento, Logic Apps e identidades administradas. La plataforma quedó funcionando en <https://ipss-prueba-egreso.newzealandnorth.cloudapp.azure.com>, un ambiente de prueba temporal. El apagado y el encendido se probaron ejecutándolos a mano.
+>
+> La prueba se hizo con una suscripción **Azure for Students**, que solo permite cinco regiones y no incluye Chile Central. **Por eso no se pudo desplegar en Chile Central, la región de Azure en Chile**, y se usó New Zealand North, con el mismo tamaño de VM. En vez de un dominio propio se usó el nombre DNS que Azure da a la IP pública, y los comandos se ejecutaron por CLI, sin recorrer el Portal.
+>
+> La prueba encontró que el apagado automático que trae la VM (*Auto-shutdown*) no está disponible en New Zealand North y, según los metadatos de Azure, tampoco en Chile Central; este manual ya trae la corrección (paso 7.1). El detalle, la evidencia y lo que quedó sin probar están en [`prueba-azure.md`](prueba-azure.md).
 
 ## Pasos de un vistazo
 
 La instalación tiene diez etapas. Con las seis primeras la plataforma queda funcionando. La 7 y la 8 la dejan económica y con respaldos fuera del servidor. La 9 y la 10 son para el día a día.
 
 1. [**Resumen y costos**](#1-resumen-y-costos): qué se instala y cuánto cuesta al mes.
-2. [**Requisitos**](#2-requisitos): suscripción y permisos, dominio, IP fija de TI y herramientas.
+2. [**Requisitos**](#2-requisitos): suscripción y permisos, dominio, IP fija de TI, herramientas y registro de los proveedores de recursos.
 3. [**Recursos en Azure**](#3-recursos-en-azure), en Cloud Shell:
    1. Crear el grupo de recursos.
    2. Crear la máquina virtual.
@@ -24,9 +28,9 @@ La instalación tiene diez etapas. Con las seis primeras la plataforma queda fun
    4. Cargar los catálogos: sectores, carreras y asignaturas.
    5. Crear las cuentas y la primera administradora.
 7. [**Horario de encendido**](#7-horario-de-encendido):
-   1. Programar el apagado automático a las 20:00.
-   2. Programar el encendido automático a las 08:00, de lunes a viernes.
-   3. Probar el encendido y verificar el primero programado.
+   1. Programar el apagado a las 20:00 con la Logic App `apagado-automatico-ipss`.
+   2. Programar el encendido a las 08:00, de lunes a viernes, con la Logic App `encendido-automatico-ipss`.
+   3. Probar el apagado y el encendido, y verificar los primeros programados.
    4. Encender o apagar fuera de horario cuando haga falta.
 8. [**Respaldos fuera del servidor**](#8-respaldos-fuera-del-servidor):
    1. Crear la cuenta de almacenamiento y el contenedor.
@@ -54,7 +58,24 @@ La instalación tiene diez etapas. Con las seis primeras la plataforma queda fun
   | `<CUENTA_ALMACENAMIENTO>` | Cuenta de almacenamiento: 3 a 24 minúsculas y números, única en Azure | `ipssrespaldos01` |
   | `<CORREO_TI>` | Correo que recibe las alertas | `ti@instituto.example` |
 
-- La región es siempre Chile Central (`chilecentral` en la CLI).
+- El nombre de cada recurso empieza con un prefijo que indica su tipo. Estas son las siglas y prefijos del manual:
+
+  | Sigla o prefijo | Qué significa |
+  | --- | --- |
+  | `rg-` | Grupo de recursos (*resource group*): la carpeta que reúne todo lo de la plataforma. Borrarlo borra todo lo que contiene |
+  | `vm-`, VM | Máquina virtual (*virtual machine*): el servidor donde corre la plataforma |
+  | `nsg-`, NSG | Grupo de seguridad de red (*network security group*): el cortafuegos de la VM |
+  | `ip-`, IP | Dirección IP pública de la VM |
+  | Logic App | Flujo automático de Azure. Las dos de este manual se nombran sin sigla: `apagado-automatico-ipss` y `encendido-automatico-ipss` |
+  | CLI | Azure CLI, la línea de comandos `az` |
+  | SSH | Conexión cifrada por terminal a la VM |
+  | DNS | Sistema que traduce el nombre de la plataforma a la IP de la VM |
+  | SKU | Variante o tamaño de un servicio, por ejemplo `Standard_B2ls_v2` |
+  | LRS | Almacenamiento con redundancia local: tres copias en un mismo centro de datos |
+  | IAM | Administración de identidades y accesos (*Identity and Access Management*). En el Portal es la hoja **Access control (IAM)**, donde se asignan los roles |
+  | UTC | Hora universal; Chile está tres o cuatro horas atrás |
+
+- La región es siempre Chile Central (`chilecentral` en la CLI). Según los metadatos de Azure, allí están disponibles todos los servicios del manual salvo *Auto-shutdown*, el apagado automático de la VM; por eso el paso 7.1 usa una Logic App. La disponibilidad del tamaño de la VM para la suscripción se confirma en el paso 2.6.
 - Los comandos `az` corren en Azure Cloud Shell (Bash) o en un equipo con Azure CLI. Los demás corren en la VM, por SSH.
 - Los menús del Portal se nombran en inglés. Si el Portal está en español, o si Microsoft cambió el diseño, los nombres pueden variar.
 
@@ -76,8 +97,8 @@ Este paso explica qué se instala y cuánto cuesta al mes.
  |    temporizador 19:50, lunes a viernes: azcopy con identidad administrada ---+  |
  |                                                                              |  |
  |  Cuenta de almacenamiento, capa Cool, contenedor «respaldos» (90 días)   <---+  |
- |  Logic App «la-encendido-ipss»: enciende la VM a las 08:00, lunes a viernes     |
- |  Apagado automático de la VM: 20:00, todos los días                             |
+ |  Logic App «encendido-automatico-ipss»: enciende la VM, lunes a viernes, 08:00  |
+ |  Logic App «apagado-automatico-ipss»: apaga la VM, todos los días, 20:00        |
  +---------------------------------------------------------------------------------+
 ```
 
@@ -96,12 +117,12 @@ Precios de lista para Chile Central, en USD y sin impuestos, tomados de la [API 
 | Disco Standard SSD E4 (32 GiB) | 3,36 USD/mes | 3,4 | 3,4 |
 | IP pública Standard estática | 0,005 USD/h; se cobra aunque la VM esté apagada | 3,7 | 3,7 |
 | Blob Storage, capa Cool, LRS | 0,0213 USD por GB al mes; ejemplo con 30 GB | 0,6 | 0,6 |
-| Logic App de consumo, acciones integradas | Las primeras 4.000 al mes son gratis; después, 0,000035 USD cada una | 0 | 0 |
+| Logic Apps de consumo, acciones integradas | Las primeras 4.000 al mes son gratis; después, 0,000035 USD cada una | 0 | 0 |
 | **Total aproximado** | | **≈50** | **≈23** |
 
 - El horario de 264 horas sale de 22 días hábiles de 12 horas. Una VM desasignada no paga cómputo, pero el disco y la IP estática se siguen cobrando ([estados y facturación](https://learn.microsoft.com/azure/virtual-machines/states-billing)).
 - Los 30 GB del ejemplo equivalen a unos 60 respaldos de 0,5 GB: los días hábiles de 90 días. El tamaño real depende de cuántas evidencias se suban, porque cada respaldo las incluye todas.
-- La Logic App hace unas 44 ejecuciones al mes y queda dentro de las gratuitas.
+- Las dos Logic Apps hacen unas 52 ejecuciones al mes: 22 de encendido y 30 de apagado. Cada ejecución cuenta al menos dos operaciones, el disparador y la acción HTTP; son del orden de 100 al mes, muy por debajo de las 4.000 gratuitas.
 - Una instancia reservada no conviene: se paga las 24 horas y la VM se usa 12 horas en días hábiles.
 
 ## 2. Requisitos
@@ -109,7 +130,7 @@ Precios de lista para Chile Central, en USD y sin impuestos, tomados de la [API 
 Este paso reúne lo necesario antes de crear recursos.
 
 1. **Suscripción y permisos.** Una suscripción de Azure y una cuenta con el rol **Owner** sobre la suscripción o sobre el grupo de recursos. También sirve **Contributor** junto con **Role Based Access Control Administrator**. Hace falta poder asignar roles, porque los pasos 7 y 8 dan permisos a identidades administradas.
-2. **Dominio.** Un nombre como `plataforma.instituto.cl` y acceso a su zona DNS para crear un registro A.
+2. **Dominio.** Un nombre como `plataforma.instituto.example` y acceso a su zona DNS para crear un registro A.
 3. **IP de TI.** La IP pública fija desde la que TI administrará la VM. Si cambia, hay que actualizar la regla SSH (paso 3.3).
 4. **Herramientas.** [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (Bash), que ya trae Azure CLI, o [Azure CLI instalada](https://learn.microsoft.com/cli/azure/install-azure-cli) en el equipo de TI. Además, un cliente SSH; Windows 10 y 11, macOS y Linux ya lo traen.
 5. **Clave SSH.** En el equipo de TI, crear un par de claves Ed25519, que Azure acepta para VMs Linux ([formatos admitidos](https://learn.microsoft.com/azure/virtual-machines/linux/mac-create-ssh-keys)). La clave privada no sale de ese equipo; conviene protegerla con frase de paso.
@@ -126,6 +147,17 @@ Este paso reúne lo necesario antes de crear recursos.
    az account set --subscription <SUSCRIPCION>
    az vm list-skus --location chilecentral --size Standard_B2ls_v2 --output table
    ```
+
+7. **Registrar los proveedores de recursos.** Una suscripción nueva puede no tenerlos, y sin ellos la creación de la VM, la red, el almacenamiento o las Logic Apps falla con `MissingSubscriptionRegistration`. Registrar uno que ya está registrado no cambia nada. Cada línea debe terminar en `Registered`.
+
+   ```sh
+   for p in Microsoft.Compute Microsoft.Network Microsoft.Storage Microsoft.Logic; do
+     az provider register --namespace "$p" --wait
+     echo "$p: $(az provider show --namespace "$p" --query registrationState --output tsv)"
+   done
+   ```
+
+   En el Portal: la suscripción > **Settings** > **Resource providers**, seleccionar cada uno y **Register** ([proveedores de recursos](https://learn.microsoft.com/azure/azure-resource-manager/management/resource-providers-and-types)).
 
 ## 3. Recursos en Azure
 
@@ -181,7 +213,8 @@ az vm create \
   --nsg-rule NONE
 ```
 
-Una VM creada con clave SSH tiene deshabilitado el ingreso con contraseña ([claves SSH en Azure](https://learn.microsoft.com/azure/virtual-machines/linux/create-ssh-keys-detailed)).
+- Una VM creada con clave SSH tiene deshabilitado el ingreso con contraseña ([claves SSH en Azure](https://learn.microsoft.com/azure/virtual-machines/linux/create-ssh-keys-detailed)).
+- El comando puede mostrar `WARNING: Consider upgrading security for your workloads using Azure Trusted Launch VMs`, aunque la VM sí queda con Trusted Launch. Para confirmarlo: `az vm show --resource-group <GRUPO> --name <VM> --query securityProfile.securityType --output tsv` debe decir `TrustedLaunch`.
 
 ### 3.3 Reglas del grupo de seguridad de red
 
@@ -308,7 +341,7 @@ curl -fsSL https://github.com/RocoBytes/ProyectoEgresoIPSS/archive/refs/tags/v1.
 ls -l infra infra/respaldo
 ```
 
-Los archivos deben quedar legibles por todos: `644`, y `755` en los directorios y scripts. Dentro de los contenedores los leen usuarios que no son sus dueños. Con un `umask` más restrictivo, ver «Archivos» en [`instalacion.md`](instalacion.md#archivos).
+Los archivos deben quedar legibles por todos: `644`, o `664` con `umask 0002`, y `755` o `775` en los directorios y scripts. Dentro de los contenedores los leen usuarios que no son sus dueños. Con un `umask` más restrictivo, ver «Archivos» en [`instalacion.md`](instalacion.md#archivos).
 
 ### 6.2 Generar el archivo de variables
 
@@ -342,10 +375,10 @@ docker compose config --quiet && echo "variables completas"
 cd ~/ipss/infra
 docker compose pull
 docker compose up -d --wait
-docker compose ps
+docker compose ps -a
 ```
 
-- Está bien cuando `migrar` muestra `Exited (0)` y `proxy`, `web`, `api`, `bd` y `respaldo` figuran **healthy**.
+- Está bien cuando `migrar` muestra `Exited (0)` y `proxy`, `web`, `api`, `bd` y `respaldo` figuran **healthy**. Sin `-a`, `docker compose ps` no muestra `migrar`, porque ya terminó.
 - La primera vez, Caddy pide el certificado a Let's Encrypt; puede tardar uno o dos minutos. Para verlo, `docker compose logs proxy`.
 - Después, desde cualquier equipo:
 
@@ -376,7 +409,7 @@ En la VM:
 
 ```sh
 cd ~/ipss/infra
-docker compose exec -T api node dist/cli/usuarios.js crear --correo ana.perez@instituto.cl --nombre "Ana Pérez" --rol DIRECTOR_SECTORIAL --sector "Tecnologías"
+docker compose exec -T api node dist/cli/usuarios.js crear --correo ana.perez@instituto.example --nombre "Ana Pérez" --rol DIRECTOR_SECTORIAL --sector "Tecnologías"
 docker compose exec -T api node dist/cli/usuarios.js listar
 ```
 
@@ -384,66 +417,116 @@ docker compose exec -T api node dist/cli/usuarios.js listar
 - El comando imprime la **clave temporal una sola vez**: entregarla por un canal seguro.
 - En su primer ingreso, cada persona debe elegir una contraseña propia de al menos 15 caracteres (ADR 0025).
 - `restablecer-clave`, `desactivar` y `activar` se explican en «Usuarios» de [`instalacion.md`](instalacion.md#usuarios).
-- **Primera administradora.** Para que alguien del IPSS cree y corrija las cuentas desde la aplicación, sin pedírselo a TI, créale una cuenta con `--administrador`. Sin `--rol`, solo verá la sección «Usuarios» (ADR 0028):
+- **Primera administradora.** Para que alguien del IPSS cree y corrija las cuentas desde la aplicación, sin pedírselo a TI, hay que crearle una cuenta con `--administrador`. Sin `--rol`, solo verá la sección «Usuarios» (ADR 0028):
 
   ```sh
-  docker compose exec -T api node dist/cli/usuarios.js crear --correo bea.soto@instituto.cl --nombre "Bea Soto" --administrador
+  docker compose exec -T api node dist/cli/usuarios.js crear --correo bea.soto@instituto.example --nombre "Bea Soto" --administrador
   ```
 
-  Entrégale la clave temporal y la guía [`manual-usuario.md`](manual-usuario.md), sección 10.
+  Después, entregarle la clave temporal y la guía [`manual-usuario.md`](manual-usuario.md), sección 10.
 
 ## 7. Horario de encendido
 
-Este paso deja la VM encendida de lunes a viernes de 08:00 a 20:00, hora de Chile, y apagada y desasignada el resto del tiempo.
+Este paso deja la VM encendida de lunes a viernes de 08:00 a 20:00, hora de Chile, y apagada y desasignada el resto del tiempo. Lo hacen dos Logic Apps de consumo:
+
+| Logic App | Cuándo | Qué hace |
+| --- | --- | --- |
+| `apagado-automatico-ipss` | Todos los días a las 20:00 | Apaga y desasigna la VM |
+| `encendido-automatico-ipss` | De lunes a viernes a las 08:00 | Enciende la VM |
+
+Cada una tiene dos pasos:
+
+- un disparador **Recurrence** con la hora y la zona de Santiago, que sigue el horario de verano cuando la zona y la hora de inicio están definidas ([disparador Recurrence](https://learn.microsoft.com/azure/connectors/connectors-native-recurrence));
+- una acción **HTTP** que llama a la operación [Deallocate](https://learn.microsoft.com/rest/api/compute/virtual-machines/deallocate) o [Start](https://learn.microsoft.com/rest/api/compute/virtual-machines/start) de la VM, autenticada con la identidad administrada de la Logic App, sin claves guardadas ([identidades administradas en Logic Apps](https://learn.microsoft.com/azure/logic-apps/authenticate-with-managed-identity)).
 
 **Por qué importa la zona horaria.** Chile continental tiene horario de verano: es UTC-4 en invierno y UTC-3 en verano. Un horario fijado en UTC se corre una hora dos veces al año. Por eso los dos horarios usan la zona de Windows **«Pacific SA Standard Time»**, que el Portal muestra como **Santiago** y que sigue los cambios de hora ([zonas horarias de Windows](https://learn.microsoft.com/windows-hardware/manufacture/desktop/default-time-zones)). La etiqueta puede decir UTC-04:00 o UTC-03:00; lo que importa es que diga «Santiago».
 
-### 7.1 Apagado automático a las 20:00
+**Por qué Logic Apps.** Las alternativas oficiales no sirven o tienen desventajas:
 
-El apagado automático viene incluido en la VM y la apaga todos los días a la hora fijada ([apagado automático](https://learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm)). No la enciende.
-
-**Portal (recomendado):** en la VM, **Operations** > **Auto-shutdown**.
-
-1. Enabled: **On**.
-2. Scheduled shutdown: **8:00:00 PM**.
-3. Time zone: **(UTC-04:00) Santiago**. El valor por defecto es UTC: cambiarlo.
-4. Opcional: **Send notification before auto-shutdown** **Yes**, con `<CORREO_TI>`. Avisa 30 minutos antes.
-5. **Save**.
-
-**CLI:** `az vm auto-shutdown --time` usa siempre UTC: la referencia dice «The UTC time of day», y la CLI fija la zona en `UTC` ([referencia](https://learn.microsoft.com/cli/azure/vm#az-vm-auto-shutdown)). Con ese comando, el apagado ocurriría a las 19:00 o a las 20:00 según la época del año. Para fijar la zona de Santiago por CLI, crear el mismo recurso de programación con su zona ([esquema `Microsoft.DevTestLab/schedules`](https://learn.microsoft.com/azure/templates/microsoft.devtestlab/schedules)). El nombre `shutdown-computevm-<VM>` es el que usan el Portal y la CLI.
-
-```sh
-ID_VM=$(az vm show --resource-group <GRUPO> --name <VM> --query id --output tsv)
-cat > apagado.json <<EOF
-{
-  "status": "Enabled",
-  "taskType": "ComputeVmShutdownTask",
-  "dailyRecurrence": { "time": "2000" },
-  "timeZoneId": "Pacific SA Standard Time",
-  "notificationSettings": { "status": "Disabled", "timeInMinutes": 30 },
-  "targetResourceId": "$ID_VM"
-}
-EOF
-az resource create --resource-group <GRUPO> --resource-type Microsoft.DevTestLab/schedules \
-  --name shutdown-computevm-<VM> --location chilecentral --api-version 2018-09-15 \
-  --properties @apagado.json
-```
-
-Después, abrir **Auto-shutdown** en el Portal y confirmar que muestra 8:00 PM y Santiago.
-
-### 7.2 Encendido automático a las 08:00, de lunes a viernes
-
-El encendido lo hace una Logic App de consumo con dos pasos:
-
-- un disparador **Recurrence** que corre de lunes a viernes a las 08:00 en la zona de Santiago, y que sigue el horario de verano cuando la zona y la hora de inicio están definidas ([disparador Recurrence](https://learn.microsoft.com/azure/connectors/connectors-native-recurrence));
-- una acción **HTTP** que llama a la [operación Start de la VM](https://learn.microsoft.com/rest/api/compute/virtual-machines/start), autenticada con la identidad administrada de la Logic App, sin claves guardadas ([identidades administradas en Logic Apps](https://learn.microsoft.com/azure/logic-apps/authenticate-with-managed-identity)).
-
-**Por qué esta opción.** Las otras alternativas oficiales tienen desventajas:
-
+- **El apagado automático de la VM (*Auto-shutdown*) no funciona en Chile Central.** Crea un recurso `Microsoft.DevTestLab/schedules`, que no existe en esa región y que tiene que estar en la misma región que la VM. En la [prueba en Azure](prueba-azure.md), Azure respondió `LocationNotAvailableForResourceType` y `InvalidScheduleLocation` ([ADR 0029](adr/0029-apagado-programado-con-logic-app.md)).
 - Las *automation tasks* del Portal (VM > **Tasks** > **Start Virtual Machine**) son más simples, pero su documentación todavía las presenta como capacidad en versión preliminar. Además, se conectan con las credenciales de la persona que las crea ([automation tasks](https://learn.microsoft.com/azure/logic-apps/create-automation-tasks-azure-resources)).
 - *Start/Stop VMs v2* despliega una Function App, almacenamiento, Application Insights y cinco Logic Apps ([Start/Stop VMs v2](https://learn.microsoft.com/azure/azure-functions/start-stop-v2/overview)); son demasiadas piezas para una sola VM.
 
-La definición del flujo es la misma en el Portal y en la CLI. Guardarla como `encendido.json` después de reemplazar `<SUSCRIPCION>`, `<GRUPO>`, `<VM>` y `<AAAA-MM-DD>` (la fecha de hoy):
+**La fecha de inicio.** Las dos definiciones usan como inicio el día de hoy a las 00:00, que ya pasó, a propósito: con una fecha pasada y un horario definido, el flujo no corre al guardarlo, y la primera ejecución es la siguiente hora programada. Con una fecha futura, la documentación pide crearlo con un día de anticipación si el horario es diario, y con siete si es semanal ([patrones de fecha de inicio](https://learn.microsoft.com/azure/logic-apps/concepts-schedule-automated-recurring-tasks-workflows#patterns-for-start-date-and-time)).
+
+### 7.1 Apagado programado a las 20:00
+
+Guardar la definición como `apagado.json` después de reemplazar `<SUSCRIPCION>`, `<GRUPO>`, `<VM>` y `<AAAA-MM-DD>` (la fecha de hoy):
+
+```json
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "Todos_los_dias_20": {
+        "type": "Recurrence",
+        "recurrence": {
+          "frequency": "Day",
+          "interval": 1,
+          "startTime": "<AAAA-MM-DD>T00:00:00",
+          "timeZone": "Pacific SA Standard Time",
+          "schedule": {
+            "hours": [20],
+            "minutes": [0]
+          }
+        }
+      }
+    },
+    "actions": {
+      "Apagar_VM": {
+        "type": "Http",
+        "runAfter": {},
+        "inputs": {
+          "method": "POST",
+          "uri": "https://management.azure.com/subscriptions/<SUSCRIPCION>/resourceGroups/<GRUPO>/providers/Microsoft.Compute/virtualMachines/<VM>/deallocate?api-version=2024-07-01",
+          "authentication": {
+            "type": "ManagedServiceIdentity",
+            "audience": "https://management.azure.com/"
+          }
+        }
+      }
+    },
+    "outputs": {}
+  }
+}
+```
+
+**Portal:**
+
+1. **Create a resource** > **Logic App**. Plan **Consumption** (multiinquilino; el nombre de la opción puede variar). Grupo `<GRUPO>`, nombre `apagado-automatico-ipss`, región **Chile Central**. **Review + create** > **Create**.
+2. En la Logic App, **Settings** > **Identity** > **System assigned**: **On** > **Save**.
+3. En la VM, **Access control (IAM)** > **Add** > **Add role assignment**:
+   - rol **Virtual Machine Contributor**;
+   - **Assign access to**: **Managed identity** > **Logic app** > `apagado-automatico-ipss`;
+   - **Review + assign**.
+
+   El rol queda limitado a esta VM; no alcanza a otros recursos.
+4. En la Logic App, **Development Tools** > **Logic app code view**. Pegar el contenido de `apagado.json` y **Save**. En el diseñador debe verse el disparador diario a las 20:00.
+
+Quien prefiera el diseñador puede armarlo a mano:
+
+- Disparador **Schedule** > **Recurrence**: Interval 1, Frequency **Day**, Time zone **(UTC-04:00) Santiago**, Start time `<AAAA-MM-DD>T00:00:00`, At these hours 20 y At these minutes 0.
+- Acción **HTTP**: Method **POST** y la URI del JSON. En **Advanced parameters** > **Authentication**, **Managed identity**, con **System-assigned managed identity** y Audience `https://management.azure.com/`.
+
+**CLI** ([`az logic workflow create`](https://learn.microsoft.com/cli/azure/logic/workflow#az-logic-workflow-create)). El archivo debe tener la clave `definition` en la raíz, como el de arriba.
+
+```sh
+az extension add --name logic --upgrade
+az logic workflow create --resource-group <GRUPO> --name apagado-automatico-ipss \
+  --location chilecentral --mi-system-assigned true --definition apagado.json
+
+PRINCIPAL_APAGADO=$(az logic workflow show --resource-group <GRUPO> --name apagado-automatico-ipss --query identity.principalId --output tsv)
+az role assignment create --assignee-object-id "$PRINCIPAL_APAGADO" --assignee-principal-type ServicePrincipal \
+  --role "Virtual Machine Contributor" \
+  --scope "$(az vm show --resource-group <GRUPO> --name <VM> --query id --output tsv)"
+```
+
+Una asignación de rol puede tardar hasta 10 minutos en hacer efecto ([asignar roles con la CLI](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-cli)).
+
+### 7.2 Encendido programado a las 08:00, de lunes a viernes
+
+Se crea igual que la Logic App de 7.1, con el nombre `encendido-automatico-ipss` y esta definición. Guardarla como `encendido.json` después de reemplazar los mismos marcadores:
 
 ```json
 {
@@ -485,67 +568,48 @@ La definición del flujo es la misma en el Portal y en la CLI. Guardarla como `e
 }
 ```
 
-La hora de inicio es hoy a las 00:00, que ya pasó, a propósito: con una fecha pasada y un horario definido, el flujo no corre al guardarlo y la primera ejecución es el siguiente día hábil a las 08:00. Con una fecha futura, la documentación pide crearlo con siete días de anticipación ([patrones de fecha de inicio](https://learn.microsoft.com/azure/logic-apps/concepts-schedule-automated-recurring-tasks-workflows#patterns-for-start-date-and-time)).
+**Portal:** los pasos 1 a 4 de 7.1, con el nombre `encendido-automatico-ipss` y el archivo `encendido.json`. En el diseñador debe verse el disparador con el texto «Runs at 8:00 on Monday, Tuesday, Wednesday, Thursday, Friday». Para armarlo a mano: Interval 1, Frequency **Week**, Time zone **(UTC-04:00) Santiago**, Start time `<AAAA-MM-DD>T00:00:00`, On these days de lunes a viernes, At these hours 8 y At these minutes 0; la acción es la de 7.1, con la URI de `encendido.json`.
 
-**Portal:**
-
-1. **Create a resource** > **Logic App**. Plan **Consumption** (multiinquilino; el nombre de la opción puede variar). Grupo `<GRUPO>`, nombre `la-encendido-ipss`, región **Chile Central**. **Review + create** > **Create**.
-2. En la Logic App, **Settings** > **Identity** > **System assigned**: **On** > **Save**.
-3. En la VM, **Access control (IAM)** > **Add** > **Add role assignment**:
-   - rol **Virtual Machine Contributor**;
-   - **Assign access to**: **Managed identity** > **Logic app** > `la-encendido-ipss`;
-   - **Review + assign**.
-
-   El rol queda limitado a esta VM; no alcanza a otros recursos.
-4. En la Logic App, **Development Tools** > **Logic app code view**. Pegar el contenido de `encendido.json` y **Save**. En el diseñador debe verse el disparador con el texto «Runs at 8:00 on Monday, Tuesday, Wednesday, Thursday, Friday».
-
-Quien prefiera el diseñador puede armarlo a mano:
-
-- Disparador **Schedule** > **Recurrence**: Interval 1, Frequency **Week**, Time zone **(UTC-04:00) Santiago**, Start time `<AAAA-MM-DD>T00:00:00`, On these days de lunes a viernes, At these hours 8 y At these minutes 0.
-- Acción **HTTP**: Method **POST** y la URI del JSON. En **Advanced parameters** > **Authentication**, **Managed identity**, con **System-assigned managed identity** y Audience `https://management.azure.com/`.
-
-**CLI** ([`az logic workflow create`](https://learn.microsoft.com/cli/azure/logic/workflow#az-logic-workflow-create)). El archivo debe tener la clave `definition` en la raíz, como el de arriba.
+**CLI:**
 
 ```sh
-az extension add --name logic --upgrade
-az logic workflow create --resource-group <GRUPO> --name la-encendido-ipss \
+az logic workflow create --resource-group <GRUPO> --name encendido-automatico-ipss \
   --location chilecentral --mi-system-assigned true --definition encendido.json
 
-PRINCIPAL_LA=$(az logic workflow show --resource-group <GRUPO> --name la-encendido-ipss --query identity.principalId --output tsv)
-az role assignment create --assignee-object-id "$PRINCIPAL_LA" --assignee-principal-type ServicePrincipal \
+PRINCIPAL_ENCENDIDO=$(az logic workflow show --resource-group <GRUPO> --name encendido-automatico-ipss --query identity.principalId --output tsv)
+az role assignment create --assignee-object-id "$PRINCIPAL_ENCENDIDO" --assignee-principal-type ServicePrincipal \
   --role "Virtual Machine Contributor" \
   --scope "$(az vm show --resource-group <GRUPO> --name <VM> --query id --output tsv)"
 ```
 
-Una asignación de rol puede tardar hasta 10 minutos en hacer efecto ([asignar roles con la CLI](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-cli)).
+### 7.3 Probar el apagado y el encendido, y verificar los primeros programados
 
-### 7.3 Probar el encendido y verificar el primero programado
+Antes de confiar en el horario, probar el ciclo completo con las dos Logic Apps:
 
-Antes de confiar en el horario, probar el ciclo completo de apagado y encendido:
-
-1. Apagar y desasignar la VM:
-
-   ```sh
-   az vm deallocate --resource-group <GRUPO> --name <VM>
-   ```
-
-2. En la Logic App, **Overview** > **Run trigger** > **Run**, o **Run** en el diseñador. En **Runs history**, `Encender_VM` debe terminar en **Succeeded**.
-3. Comprobar que la VM está encendida:
+1. En `apagado-automatico-ipss`, **Overview** > **Run trigger** > **Run**, o **Run** en el diseñador. En **Runs history**, `Apagar_VM` debe terminar en **Succeeded**; en la prueba tardó menos de un minuto.
+2. Comprobar que la VM quedó apagada. El comando debe decir `VM deallocated`:
 
    ```sh
    az vm get-instance-view --resource-group <GRUPO> --name <VM> \
      --query "instanceView.statuses[?starts_with(code, 'PowerState')].displayStatus" --output tsv
    ```
 
+3. En `encendido-automatico-ipss`, **Run trigger** > **Run**. `Encender_VM` debe terminar en **Succeeded**, y el comando del paso 2 debe decir `VM running`.
 4. Uno o dos minutos después, entrar por SSH y revisar los servicios:
 
    ```sh
-   cd ~/ipss/infra && docker compose ps
+   cd ~/ipss/infra && docker compose ps -a
    ```
+
+Por CLI, **Run trigger** equivale a llamar a la operación `run` del disparador. Para el apagado (para el encendido, cambiar el nombre de la Logic App y el disparador `Todos_los_dias_20` por `Lunes_a_viernes_8`):
+
+```sh
+az rest --method post --url "https://management.azure.com/subscriptions/<SUSCRIPCION>/resourceGroups/<GRUPO>/providers/Microsoft.Logic/workflows/apagado-automatico-ipss/triggers/Todos_los_dias_20/run?api-version=2016-06-01"
+```
 
 Los contenedores vuelven solos porque Docker arranca con la VM y los servicios tienen `restart: unless-stopped`. `migrar` sigue en `Exited (0)`, y es lo esperado: solo corre al levantar con `docker compose up`.
 
-El primer día hábil después de instalar, repetir los pasos 3 y 4 hacia las 08:05, y a las 20:05 confirmar que la VM quedó **Stopped (deallocated)**.
+**Una ejecución manual no prueba el horario** ([solución de problemas de Recurrence](https://learn.microsoft.com/troubleshoot/azure/logic-apps/troubleshoot-designer-trigger-recurrence-failures)). El primer día hábil después de instalar, a las 20:05, comprobar que **Runs history** de `apagado-automatico-ipss` muestra una ejecución de las 20:00 y que la VM dice `VM deallocated`. La mañana del día hábil siguiente, hacia las 08:05, repetir los pasos 2 y 4.
 
 **El servicio `respaldo` amanece *unhealthy* los lunes, y es normal.** Su chequeo de salud exige un respaldo de menos de 26 horas. El lunes a las 08:00, el último es del viernes a las 19:30. Vuelve a *healthy* tras el respaldo de las 19:30 del mismo lunes, y lo mismo ocurre después de un feriado con la VM apagada. Si molesta, hacer un respaldo manual (paso 9.1).
 
@@ -557,14 +621,24 @@ El primer día hábil después de instalar, repetir los pasos 3 y 4 hacia las 08
   az vm start --resource-group <GRUPO> --name <VM>
   ```
 
-  La plataforma responde uno o dos minutos después. Si se enciende antes de las 20:00, el apagado automático la apaga a las 20:00. Si se enciende después, queda encendida hasta las 20:00 del día siguiente, salvo que alguien la apague.
+  La plataforma responde uno o dos minutos después. Si se enciende antes de las 20:00, `apagado-automatico-ipss` la apaga a las 20:00. Si se enciende después, queda encendida hasta las 20:00 del día siguiente, salvo que alguien la apague.
 - **Apagar:** en el Portal, VM > **Stop**, o por CLI:
 
   ```sh
   az vm deallocate --resource-group <GRUPO> --name <VM>
   ```
 
-- **Trabajar hasta tarde un día:** en **Auto-shutdown**, poner **Off** y guardar. Al terminar, volver a **On**.
+- **Trabajar hasta tarde un día:**
+  1. Antes de las 20:00, deshabilitar `apagado-automatico-ipss`: en la Logic App, **Overview** > **Disable**.
+  2. Al terminar, apagar la VM (**Stop** o `az vm deallocate`).
+  3. Volver a habilitar la Logic App con **Enable**.
+
+  Una Logic App deshabilitada no recupera las ejecuciones que se saltó ([programación en Logic Apps](https://learn.microsoft.com/azure/logic-apps/concepts-schedule-automated-recurring-tasks-workflows#schedule-triggers)). Si nadie apaga la VM, queda encendida hasta las 20:00 del día siguiente. Por CLI:
+
+  ```sh
+  az logic workflow update --resource-group <GRUPO> --name apagado-automatico-ipss --state Disabled
+  az logic workflow update --resource-group <GRUPO> --name apagado-automatico-ipss --state Enabled
+  ```
 
 > **No apagar desde dentro de la VM** (`sudo shutdown`, `poweroff`) ni con `az vm stop`. La VM queda **Stopped** sin desasignar y Azure sigue cobrando el cómputo. Usar siempre **Stop** en el Portal o `az vm deallocate` ([estados y facturación](https://learn.microsoft.com/azure/virtual-machines/states-billing)).
 
@@ -776,7 +850,7 @@ Este paso reúne las tareas habituales: actualizar, restaurar, revisar registros
 
 Siempre con un respaldo previo y con una copia de la configuración actual. Hacerlo en horario hábil, con aviso a los usuarios.
 
-1. Respaldo manual, subido a Azure. Anotar el nombre de la carpeta que informa el primer comando. Este respaldo además deja `respaldo` *healthy* al minuto, que es lo que `--wait` exige en el paso 4.
+1. Respaldo manual, subido a Azure. Anotar el nombre de la carpeta que informa el primer comando. Este respaldo además deja `respaldo` *healthy* al minuto, que es lo que `--wait` exige en el punto 4 de esta lista.
 
    ```sh
    cd ~/ipss/infra
@@ -805,7 +879,7 @@ Siempre con un respaldo previo y con una copia de la configuración actual. Hace
    cd ~/ipss/infra
    docker compose pull
    docker compose up -d --wait
-   docker compose ps
+   docker compose ps -a
    ```
 
 **Si la actualización falla**, por ejemplo si `migrar` no termina en `Exited (0)`, volver a la versión anterior con el respaldo del paso 1. Una migración a medias puede dejar objetos que el respaldo no borra, así que primero se recrea la base vacía y después se restaura. Es la secuencia que valida `npm run test:respaldo`. Borrar `ipss_bd_datos` solo después de confirmar que el respaldo del paso 1 existe; las evidencias y los respaldos están en otros volúmenes y no se tocan.
@@ -836,7 +910,7 @@ docker compose up -d --wait
 
 `restaurar` verifica las sumas antes de tocar nada, y si algo falla la base queda como estaba. Se pierde, como máximo, el trabajo hecho desde ese respaldo, y todos los usuarios deben volver a iniciar sesión.
 
-**Si el respaldo solo está en Azure**, por ejemplo en una VM nueva o con uno de más de 14 días, descargarlo primero al volumen y luego restaurar como arriba. Una VM nueva necesita antes los pasos 3 a 6 y el 8.3, para que su identidad tenga permiso sobre el contenedor.
+**Si el respaldo solo está en Azure**, por ejemplo en una VM nueva o con uno de más de 14 días, descargarlo primero al volumen y luego restaurar como arriba. Una VM nueva necesita antes los pasos 3 a 6.3, el 8.3, para que su identidad tenga permiso sobre el contenedor, y el 8.4, que instala AzCopy. Los catálogos y las cuentas (6.4 y 6.5) vuelven con el respaldo.
 
 ```sh
 ORIGEN=$(docker volume inspect ipss_respaldos --format '{{ .Mountpoint }}')
@@ -848,11 +922,11 @@ sudo AZCOPY_AUTO_LOGIN_TYPE=MSI azcopy copy \
 
 | Qué | Dónde |
 | --- | --- |
-| Estado de los servicios | `cd ~/ipss/infra && docker compose ps` |
+| Estado de los servicios | `cd ~/ipss/infra && docker compose ps -a`; `-a` incluye `migrar`, que no queda en ejecución |
 | Registros de la plataforma | `docker compose logs --tail 100 api`; también `proxy`, `web`, `bd`, `respaldo` y `migrar`. Sin datos personales. |
 | Error 500 | La respuesta trae un `idPeticion`: buscarlo en `docker compose logs api` |
 | Subida de respaldos | `sudo journalctl -u subir-respaldos.service -n 50` y `systemctl list-timers subir-respaldos.timer` |
-| Encendido programado | Logic App > **Runs history** |
+| Apagado y encendido programados | `apagado-automatico-ipss` o `encendido-automatico-ipss` > **Runs history** |
 | Quién encendió o apagó la VM | VM > **Activity log** |
 
 ### 9.4 Alerta de presupuesto
@@ -875,15 +949,17 @@ Un presupuesto avisa por correo cuando el gasto se acerca al monto fijado. No de
 | Síntoma | Causa probable | Qué hacer |
 | --- | --- | --- |
 | `SkuNotAvailable` o un error de cuota al crear la VM | El tamaño no está disponible para la suscripción en Chile Central, o su cuota es 0 | `az vm list-skus --location chilecentral --size Standard_B2ls_v2 --output table`. Pedir un aumento en el Portal > **Quotas** > **Compute** |
-| `MissingSubscriptionRegistration` al crear el apagado o la Logic App | La suscripción no tiene registrado el proveedor | `az provider register --namespace Microsoft.DevTestLab` (o `Microsoft.Logic`); esperar a que figure `Registered` |
+| `MissingSubscriptionRegistration` al crear un recurso | La suscripción no tiene registrado el proveedor | Paso 2.7; esperar a que figure `Registered` |
+| `LocationNotAvailableForResourceType` o `InvalidScheduleLocation` al configurar **Auto-shutdown** en la VM | *Auto-shutdown* no existe en Chile Central | No usarlo: el apagado lo hace la Logic App de 7.1 |
 | SSH queda esperando y no conecta | Cambió la IP de TI, o la VM está apagada | Actualizar el origen de `permitir-ssh-ti` (3.3); comprobar el estado de la VM (7.3) |
 | El navegador muestra un error de certificado | El DNS no apunta a la VM o el 80 y el 443 no llegan | `nslookup <DOMINIO>`; revisar las reglas (3.3); `docker compose logs proxy` |
 | La plataforma da 502 o 503 justo después de encender | Los contenedores todavía están arrancando | Esperar uno o dos minutos y repetir `docker compose ps` |
 | `respaldo` *unhealthy* el lunes en la mañana o tras un feriado | El último respaldo tiene más de 26 horas porque la VM estuvo apagada | Es esperable; se corrige solo con el respaldo de las 19:30, o con uno manual (9.1, paso 1) |
 | `docker compose up -d --wait` falla con `respaldo` *unhealthy* | Lo mismo: `--wait` exige que todos los servicios estén sanos | Hacer un respaldo manual, esperar un minuto a que `respaldo` figure *healthy* y repetir |
 | No hubo respaldo un día hábil | Falló el de las 19:30. El reintento queda 30 minutos después (`REINTENTO_SEGUNDOS`), cuando la VM ya se apagó | `docker compose logs respaldo` para ver la causa; hacer uno manual a la mañana siguiente |
-| La VM no se encendió a las 08:00 | `AuthorizationFailed` (403) en **Runs history**: falta el rol o aún no se propaga. `404`: la URI tiene un dato mal. Sin ejecuciones: la fecha de inicio o la zona están mal | Revisar 7.2: el rol sobre la VM, la URI y el disparador |
-| La VM se apaga a las 19:00 o a las 21:00 | El apagado quedó en UTC | **Auto-shutdown** > Time zone **Santiago** (7.1) |
+| La VM no se encendió a las 08:00 | `AuthorizationFailed` (403) en **Runs history** de `encendido-automatico-ipss`: falta el rol o aún no se propaga. `404`: la URI tiene un dato mal. Sin ejecuciones: la fecha de inicio o la zona están mal | Revisar 7.2: el rol sobre la VM, la URI y el disparador |
+| La VM no se apagó a las 20:00 | Las mismas causas, en **Runs history** de `apagado-automatico-ipss`. O la Logic App quedó deshabilitada (7.4) | Revisar 7.1. Si figura **Disabled**, **Enable** y apagar la VM a mano |
+| La VM se apaga a las 19:00 o a las 21:00 | El disparador de `apagado-automatico-ipss` no tiene la zona de Santiago | `timeZone` debe ser `Pacific SA Standard Time` (7.1) |
 | La VM figura **Stopped** y no **Stopped (deallocated)** | Se apagó desde dentro del sistema o con `az vm stop`, y sigue cobrando | `az vm deallocate --resource-group <GRUPO> --name <VM>` |
 | La subida falla con `403` o `AuthorizationPermissionMismatch` | La identidad de la VM no tiene el rol sobre el contenedor, o el rol aún no se propaga | Revisar 8.3 y esperar hasta 10 minutos |
 | `azcopy: command not found` | Falta instalar AzCopy | Paso 8.4 |
@@ -891,7 +967,7 @@ Un presupuesto avisa por correo cuando el gasto se acerca al monto fijado. No de
 
 ## Fuentes
 
-Documentación oficial consultada el 13-12-2026.
+Documentación oficial consultada el 13 y el 17-12-2026.
 
 - **Máquina virtual y red:**
   - [Crear una VM Linux en el Portal](https://learn.microsoft.com/azure/virtual-machines/linux/quick-create-portal)
@@ -901,11 +977,13 @@ Documentación oficial consultada el 13-12-2026.
   - [IP pública estática](https://learn.microsoft.com/azure/virtual-network/ip-services/virtual-network-static-public-ip)
   - [Reglas NSG por CLI](https://learn.microsoft.com/cli/azure/network/nsg/rule)
   - [Claves SSH](https://learn.microsoft.com/azure/virtual-machines/linux/create-ssh-keys-detailed)
+  - [Proveedores de recursos](https://learn.microsoft.com/azure/azure-resource-manager/management/resource-providers-and-types)
   - [Estados y facturación](https://learn.microsoft.com/azure/virtual-machines/states-billing)
   - [SKU de Bastion](https://learn.microsoft.com/azure/bastion/bastion-sku-comparison)
 - **Horario:**
-  - [Apagado automático](https://learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm)
-  - [Esquema `Microsoft.DevTestLab/schedules`](https://learn.microsoft.com/azure/templates/microsoft.devtestlab/schedules)
+  - [*Auto-shutdown* de la VM](https://learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm), que no se usa (ADR 0029)
+  - [Solución de problemas de Recurrence](https://learn.microsoft.com/troubleshoot/azure/logic-apps/troubleshoot-designer-trigger-recurrence-failures)
+  - [Operación Deallocate de la VM](https://learn.microsoft.com/rest/api/compute/virtual-machines/deallocate)
   - [Zonas horarias de Windows](https://learn.microsoft.com/windows-hardware/manufacture/desktop/default-time-zones)
   - [Disparador Recurrence](https://learn.microsoft.com/azure/connectors/connectors-native-recurrence)
   - [Programación en Logic Apps](https://learn.microsoft.com/azure/logic-apps/concepts-schedule-automated-recurring-tasks-workflows)

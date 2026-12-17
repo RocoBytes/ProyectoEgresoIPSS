@@ -65,7 +65,7 @@ Variables adicionales, obligatorias en este modo:
 ```sh
 cd infra
 docker compose up -d --wait
-docker compose ps
+docker compose ps -a
 ```
 
 Está bien cuando `migrar` terminó con código 0 (`Exited (0)`) y `proxy`, `web`, `api`, `bd` y `respaldo` figuran **healthy**. Abrir `https://<DOMINIO>`: aparece la pantalla de ingreso. `https://<DOMINIO>/api/salud` responde el estado de la API y la base.
