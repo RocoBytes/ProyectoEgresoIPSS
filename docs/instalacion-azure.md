@@ -2,7 +2,7 @@
 
 Manual para que TI instale la plataforma en Azure con herramientas oficiales: el Portal de Azure, Azure CLI, Docker Engine y AzCopy. Cubre la versión `v1.3.1`. Quien la usa día a día tiene su propia guía: [`manual-usuario.md`](manual-usuario.md). Para la instalación genérica en cualquier servidor Linux, ver [`instalacion.md`](instalacion.md).
 
-> **Estado de este manual: probado en Azure.** El 17-12-2026 se ejecutó de punta a punta en Azure, con los servicios oficiales de Azure: máquina virtual, IP pública, grupo de seguridad de red, cuenta de almacenamiento, Logic Apps e identidades administradas. La plataforma quedó funcionando en <https://ipss-prueba-egreso.newzealandnorth.cloudapp.azure.com>, un ambiente de prueba temporal. El apagado y el encendido funcionaron al ejecutarlos a mano; sus primeras ejecuciones programadas, en la noche del 17-12 y la mañana del 18-12, quedaron por confirmar.
+> **Estado de este manual: probado en Azure.** El 17-12-2026 se ejecutó de punta a punta en Azure, con los servicios oficiales de Azure: máquina virtual, IP pública, grupo de seguridad de red, cuenta de almacenamiento, Logic Apps e identidades administradas. La plataforma quedó funcionando en <https://ipss-prueba-egreso.newzealandnorth.cloudapp.azure.com>, un ambiente de prueba temporal. El apagado y el encendido se probaron ejecutándolos a mano.
 >
 > La prueba se hizo con una suscripción **Azure for Students**, que solo permite cinco regiones y no incluye Chile Central. **Por eso no se pudo desplegar en Azure Chile**, y se usó New Zealand North, con el mismo tamaño de VM. En vez de un dominio propio se usó el nombre DNS que Azure da a la IP pública, y los comandos se ejecutaron por CLI, sin recorrer el Portal.
 >

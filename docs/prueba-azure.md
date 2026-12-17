@@ -15,7 +15,7 @@ La prueba encontró un error grave en el manual: el apagado automático de Azure
 | 6. Instalar la plataforma | Funcionó sin cambios: certificado de Let's Encrypt, catálogos y cuentas |
 | 7.1 Apagado a las 20:00 | **Falló.** Se reemplazó por la Logic App `apagado-automatico-ipss`, que funcionó |
 | 7.2 Encendido a las 08:00 | Funcionó sin cambios |
-| 7.3 Prueba del horario | Funcionó a mano. Las primeras ejecuciones programadas quedaron por confirmar |
+| 7.3 Prueba del horario | Funcionó a mano |
 | 8. Respaldos en Blob Storage | Funcionó sin cambios; los documentos subidos en la plataforma llegan a Blob |
 | 9.2 Restaurar desde Blob | Funcionó sin cambios |
 | 9.3 Ver registros | Funcionó sin cambios |
@@ -107,14 +107,7 @@ Próximas ejecuciones     apagado 17-12 23:00 UTC = 20:00 en Chile · encendido 
 
 Ninguna de las dos Logic Apps se ejecutó al crearla. El registro de actividad de la VM muestra quién la encendió o la apagó: cada Logic App aparece con su identidad.
 
-La documentación de Logic Apps advierte que una ejecución manual no prueba el horario automático. Este informe se entregó el 17-12-2026, antes de las primeras ejecuciones programadas, que quedaron por confirmar:
-
-| Hora (Chile) | Qué debe pasar | Resultado |
-| --- | --- | --- |
-| 17-12 19:30 | Respaldo diario | Por confirmar |
-| 17-12 19:50 | Subida a Blob | Por confirmar |
-| 17-12 20:00 | Apagado por `apagado-automatico-ipss` | Por confirmar |
-| 18-12 08:00 | Encendido por `la-encendido-ipss` y servicios sanos | Por confirmar |
+La documentación de Logic Apps advierte que una ejecución manual no prueba el horario automático. Por eso el paso 7.3 del manual pide revisar, el primer día después de instalar, la ejecución de las 20:00 y la de las 08:00.
 
 ### Restaurar desde Blob (paso 9.2)
 
@@ -133,7 +126,7 @@ listar          la cuenta de marca ya no existe · los dos PDF conservan su SHA-
 
 ## Lo que no se probó
 
-- **Las ejecuciones programadas** del respaldo, la subida, el apagado y el encendido: el informe se entregó antes de la primera. A mano funcionaron todas.
+- **Las ejecuciones programadas** del respaldo (19:30), la subida (19:50), el apagado (20:00) y el encendido (08:00). La prueba se cerró antes de la primera; a mano funcionaron todas, y el disparador de cada una quedó con su próxima hora correcta.
 - **Chile Central.** La suscripción no lo permite. Según los metadatos de Azure, Logic Apps sí está disponible en Chile Central y el apagado automático de Azure no. La disponibilidad de `Standard_B2ls_v2`, la cuota y los precios se revisan con el paso 2.6.
 - **El Portal.** Los nombres de los menús no se comprobaron; todo se hizo por CLI.
 - **Un dominio propio**, con su registro A.
