@@ -214,7 +214,7 @@ function Contenido({ reunion, alCerrar }: Omit<Props, 'abierto'>) {
 /** Diálogo para reemplazar el conjunto de ajustes vinculados a la reunión. */
 export function DialogoVinculos({ reunion, abierto, alCerrar }: Props) {
   return (
-    <Dialogo abierto={abierto} titulo="Vincular ajustes" alCerrar={alCerrar}>
+    <Dialogo abierto={abierto} titulo="Vincular ajustes" alCerrar={alCerrar} ancho="amplio">
       <Contenido reunion={reunion} alCerrar={alCerrar} />
     </Dialogo>
   );

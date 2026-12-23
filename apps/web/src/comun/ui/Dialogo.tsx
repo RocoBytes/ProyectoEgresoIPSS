@@ -9,13 +9,20 @@ interface Props {
   children: ReactNode;
   /** Falso cuando cerrar por accidente pierde algo que no se puede recuperar (una clave temporal). */
   cerrarConEscape?: boolean;
+  /** `amplio` para contenidos con tablas; el ancho normal es el de los formularios cortos. */
+  ancho?: 'normal' | 'amplio';
 }
+
+const ANCHOS = {
+  normal: 'w-[min(560px,calc(100vw-32px))]',
+  amplio: 'w-[min(760px,calc(100vw-32px))]',
+} as const;
 
 /**
  * Diálogo modal sobre `<dialog>` nativo: showModal() atrapa el foco y deja el resto inerte.
  * El contenido solo existe mientras está abierto, así los formularios internos empiezan limpios.
  */
-export function Dialogo({ abierto, titulo, alCerrar, children, cerrarConEscape = true }: Props) {
+export function Dialogo({ abierto, titulo, alCerrar, children, cerrarConEscape = true, ancho = 'normal' }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const previo = useRef<HTMLElement | null>(null);
 
@@ -50,7 +57,7 @@ export function Dialogo({ abierto, titulo, alCerrar, children, cerrarConEscape =
           if (cerrarConEscape) alCerrar();
         }
       }}
-      className="m-auto w-[min(560px,calc(100vw-32px))] rounded-r border border-borde bg-superficie p-0 text-texto shadow-sombra-2 backdrop:bg-navy/50"
+      className={`m-auto ${ANCHOS[ancho]} rounded-r border border-borde bg-superficie p-0 text-texto shadow-sombra-2 backdrop:bg-navy/50`}
     >
       {abierto && (
         <div className="grid gap-4 p-6">
