@@ -4,6 +4,14 @@ Aplicación web interna del IPSS orientada a centralizar el registro de reunione
 
 **Stack:** monorepo npm; API NestJS 11 + Prisma 7 + PostgreSQL 16; web React 19 + Vite + Tailwind; Docker Compose con Caddy.
 
+## Informe final y video
+
+- [Informe final del proyecto (PDF)](docs/informes/Informe_final_-_Plataforma_de_validacion_del_perfil_de_egreso_-_IPSS.pdf): incluye como anexos los informes 1 y 2
+
+[![Ver en YouTube el video de presentación de la plataforma](https://img.youtube.com/vi/6atYJGROECU/maxresdefault.jpg)](https://www.youtube.com/watch?v=6atYJGROECU)
+
+*Haz clic en la imagen para ver el video en YouTube.*
+
 ## Desarrollo
 
 Requiere Node 26.13.1 (`.nvmrc`) y Docker en ejecución.
